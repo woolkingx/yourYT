@@ -23,14 +23,14 @@
     },
     "getPageSummary.result": {
       "type": "object",
-      "required": ["enabled", "scope", "active_profile", "stats", "backfill_pages"],
+      "required": ["enabled", "scope", "active_profile", "stats", "batches_processed"],
       "additionalProperties": false,
       "properties": {
         "enabled": { "type": "boolean" },
         "scope": { "type": ["string", "null"], "enum": ["home", "watch_next", "search", "subscriptions", null] },
         "active_profile": { "$ref": "../filter-profile.schema.json" },
         "stats": { "$ref": "yt.filter.schema.json#/definitions/evaluateBatch.result/properties/stats" },
-        "backfill_pages": { "type": "integer", "minimum": 0 },
+        "batches_processed": { "type": "integer", "minimum": 0 },
         "debug_entries": {
           "type": "array",
           "items": { "$ref": "#/definitions/debugEntry" },

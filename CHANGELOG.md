@@ -2,22 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.2.0] - 2026-12-07
 
-- Initialized bare-center repository topology (`master/` and `release/` worktrees).
-- Added project boot card (`AGENTS.md`), canonical handbook skeleton (`handbook/README.md`), and workspace directories (`handbook/adr/`, `docs/`, `src/`).
-- Recorded initial `yt-filter` draft specification report (`docs/report/yt-filter-architecture-schema.md`).
-- Established canonical product and architecture truth in `handbook/README.md`, `handbook/product.md`, and `handbook/architecture.md`.
-- Settled Firefox 140/153 MV3 + Pure ESM (`.mjs` + JSDoc) stack and locked JSON Schema Draft-07 + RPC2 as the foundational contract under `schemas/`.
-- Added card-style shared UI specification (`panel.html` via toolbar popup and YT left-sidebar `yourYT` `<iframe>` sub-window) and `yt.ui` Draft-07 contract.
-- Recorded `ytInitialData` synchronous `exclude_video_ids` mirror, recursive renderer scanning, `all_frames: false`, and native `fetch` backfill replay invariants in `handbook/architecture.md`.
-- Defined `yt.feedback` trigger policy (`block` and configured `rules` only, never `history_cache` or `picked`) and extended `VideoCard` / `FilterProfile` Draft-07 schemas.
-- Recorded honest, non-abusive two-way feedback mapping (`block_channel_ids` -> `dont_recommend_channel`, content rules -> `not_interested`, no fake interactions) in `handbook/product.md`.
-- Added "options over hard-coded opinions" principle in `handbook/product.md` and added `subscriptions` as an explicit configurable scope across Draft-07 schemas.
-- Implemented v1 `yourYT` Firefox 140/153 MV3 extension (`src/core/`, `src/domain/`, `src/youtube/`, `src/extension/`, `manifest.json`, `scripts/gate-imports.mjs`) under `docs/plan/yt-filter-v1-plan.md`.
-- Unified filter rules into `block_patterns: string[]` (80/20 keyword + `/pattern/flags` regex with optional `title:` / `channel:` prefixes) and replaced split lists with a 3-column rule bar + 4-column inline-editable table and Regex calculator (`regex-helper.mjs`).
-- Separated switchable UI themes (`themes.css`, `theme-manager.mjs`: `auto` / `dark` / `light` / `youtube`), redesigned `panel.html` as a compact `400px` 2-column popup, and added instant auto-save with cross-tab `storage.onChanged` sync.
-- Upgraded `options.html` with multi-unit publish age thresholds, `yt-adapter.mjs` multi-locale parsing (CJK/EN/EU), YouTube top masthead `⚙ yourYT` entry, and session-scoped live Debug diagnostics (`youryt_tab_summaries` + manual clear).
-- Completed parallel subagent code/UI/contract review (`2dd3513`), aligning `yt.feedback` / `yt.backfill` Draft-07 schemas, `gate-package.mjs` `options_ui.page` check, and `sessionReadyPromise` SW hydration.
-- Removed in-page `ytmenu` DOM injection (`247fb31`) in favor of single clean toolbar popup (`panel.html`) + full-tab `options.html` entry.
-- Improved `lockupViewModel` publish-age extraction (`rows[0]` + `accessibilityContext` fallback + EN abbreviations + `(XXh)` Debug tag) and raised backfill defaults to `min_cards: 16` (max `80`) and `max_pages: 5` (max `20`).
+### Architecture & Filtering Overhaul (Firefox-Only MV3)
+- **Network-Layer Stream Interception (`webRequest.filterResponseData`)**: Replaced `MAIN` world monkey-patching (`main-world-boot.js`) and `yt.backfill` with Background `browser.webRequest.filterResponseData()` interception for `main_frame` HTML and `/youtubei/v1/{browse,search,next}` JSON responses (`fetch` & `XHR`), eliminating page-load script race conditions and flicker.
+- **WHATWG HTML5 AST & Full JS Lexer (`yt-html-patcher.mjs`)**: Replaced regex `<script>` slicing with a WHATWG §13.2.5 offset-preserving HTML5 tokenizer and context-aware JavaScript lexer (handling HTML comments, `data-src` attributes, RegExp literals, nested `${...}` template literals, `JSON.parse('...')`, non-literal `ytcfg.set({...})`, and `<html lang>` fallback).
+- **Zero-Shift Typed Feed AST (`yt-feed-ast.mjs`)**: Replaced blind object walks and `mergeBackfillPages` with a typed `FeedDocument` AST (`Parse -> Transform -> Emit`) supporting all three continuation envelopes (`onResponseReceivedActions`, `onResponseReceivedCommands`, `onResponseReceivedEndpoints`), `gridShelfViewModel`, `shelfRenderer`, `statementBannerRenderer`, `lockupViewModel` (`sheetViewModel` feedback tokens, `collectionThumbnailViewModel`, `commandRuns`), dynamic bottom-up empty-shelf pruning, instance-level duplicate removal, and unconditional `ContinuationNode` preservation.
+- **Standards-Based BCP-47 CLDR Parsing (`yt-locale-parser.mjs`)**: Replaced brittle regexes with dynamic `Intl.NumberFormat` + `Intl.RelativeTimeFormat` CLDR tables derived from `context.client.hl` / `ytcfg.HL`, fixing CJK compact views (`12萬次`, `4,664次`), removing `narrow` collisions (`1.2M views`), adding Arabic/Russian/Spanish plural & digit normalization, and guarding against absolute-date/title-digit pollution.
+- **Native Scroll Single-Batch + Viewport Floor (`native_scroll`)**: Replaced multi-page `backfill` (`min_cards`/`max_pages`) with single-batch filtering and a bounded cross-frame viewport-floor nudge (`min_visible_cards`, `max_auto_loads`), with automatic migration for legacy `backfill` profiles in `yt-profile.mjs`.
+- **MV3 Session Resilience & Multi-Tab Service Worker Isolation**: Persisted per-tab runtime state (`youryt_tab_runtime_state`, FIFO 2000 `seen_ids`) separately from `youryt_tab_summaries`, added an `onstop` hydration barrier, added `documentUrl`/`originUrl` matching for Service Worker `tabId === -1` requests, guarded against 0-card summary wiping, and added a `#perm-banner` host-permission prompt in `options.html`.
+
+## [0.1.0] - 2026-12-06
+
+- Initial public release: 7-node `domain.object.tree` under JSON Schema Draft-07 + RPC2 contracts, IndexedDB sliding-window history cooling (`yt.history`) with middle-click `picked` detection, unified `block_patterns` DSL + built-in Regex calculator (`regex-helper.mjs`), bilingual UI (`en` / `zh_TW`) + switchable themes (`themes.css`), and session-scoped live Debug diagnostics.

@@ -1,12 +1,14 @@
-import { createLogger } from '../core/logger.mjs';
-import { createYtFilter, matchFilterRules } from '../domain/yt-filter.mjs';
-import { createYtHistory } from '../domain/yt-history.mjs';
-import { extractCardsWithRaw, ytAdapter } from '../youtube/yt-adapter.mjs';
-import { createYtBackfill } from '../youtube/yt-backfill.mjs';
-import { createYtFeedback } from '../youtube/yt-feedback.mjs';
-import { createIdbHistoryPort } from './idb-history-store.mjs';
+/**
+ * Lightweight Isolated World content script.
+ * All feed filtering happens at the Firefox network layer (`net-interceptor.mjs`);
+ * this script handles only:
+ * 1. User `picked` detection (middle-click / modifier-click) -> Background `yt.history.markPicked`
+ * 2. Local SPA counter reset (`yt-navigate-start`) + first-screen / navigation floor check (`yt-navigate-finish`)
+ * 3. Bounded native-scroll viewport-floor nudge when heavy filtering leaves too few visible cards,
+ *    using cross-frame `requestAnimationFrame` + `userScrolled` guard so `IntersectionObserver` fires reliably.
+ */
 
-const CHANNEL = 'yourYT_bridge';
+import { createLogger } from '../core/logger.mjs';
 
 const isoLog = createLogger('isolated', (line) => {
   console.info(`[yourYT] ${line}`);
@@ -15,10 +17,12 @@ const isoLog = createLogger('isolated', (line) => {
 isoLog.info(`Isolated World loaded on ${window.location.pathname}`);
 
 let rpcSeq = 1;
-const pendingMainExec = new Map();
+let autoLoadCount = 0;
+let userScrolled = false;
+let pendingNudgeTimer = null;
 
 /**
- * Send an RPC2 request to the background script.
+ * Send an RPC2 request to the Background script.
  * @param {string} method
  * @param {Record<string, unknown>} params
  */
@@ -34,309 +38,10 @@ async function callBackground(method, params) {
 }
 
 /**
- * Send an execution command to Main World (e.g. `fetchContinuation`, `sendFeedback`).
- * @param {string} method
- * @param {Record<string, unknown>} params
+ * Extract video ID from a clicked anchor element.
+ * @param {EventTarget | null} target
+ * @returns {string | null}
  */
-function callMainWorld(method, params) {
-  const id = `iso_mw_${rpcSeq++}`;
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      pendingMainExec.delete(id);
-      reject(new Error(`Timeout waiting for Main World ${method}`));
-    }, 10000);
-    pendingMainExec.set(id, { resolve, reject, timer });
-    window.postMessage(
-      {
-        channel: CHANNEL,
-        direction: 'isolated_to_main_exec',
-        rpc: { jsonrpc: '2.0', id, method, params },
-      },
-      window.location.origin,
-    );
-  });
-}
-
-const ytFilter = createYtFilter();
-const ytHistory = createYtHistory({ persistencePort: createIdbHistoryPort() });
-const ytFeedback = createYtFeedback({
-  sendFeedbackRequest: async (token) => {
-    const res = await callMainWorld('yt.internal.sendFeedback', { feedback_token: token });
-    return res || { ok: false, status: 0 };
-  },
-});
-
-const ytBackfill = createYtBackfill({
-  fetchContinuation: async (token) => {
-    const res = await callMainWorld('yt.internal.fetchContinuation', { token });
-    return res?.raw_json || null;
-  },
-  extractCardsWithRaw,
-  queryHistoryState: async (ids) => {
-    const res = await ytHistory.queryState({ video_ids: ids });
-    return res.entries;
-  },
-  evaluateBatch: (p) => ytFilter.evaluateBatch(p),
-});
-
-let currentStats = { total: 0, kept: 0, excluded_duplicate: 0, excluded_history: 0, excluded_rules: 0 };
-let currentBackfillPages = 0;
-/** @type {Array<{ video_id: string, title: string, outcome: 'kept' | 'duplicate' | 'history' | 'rules', detail: string }>} */
-let currentDebugEntries = [];
-
-/**
- * Push compact `exclude_video_ids` + `enabled` state to Main World synchronous mirror.
- */
-async function syncMainWorldMirror() {
-  try {
-    const summary = await callBackground('yt.ui.getPageSummary', {});
-    const profile = summary.active_profile;
-    const hCfg = profile.history_cache || {};
-    const excludeIds = hCfg.enabled
-      ? await ytHistory.getExcludeIds({
-          max_impressions: hCfg.max_impressions ?? 2,
-          exclude_picked: hCfg.exclude_picked !== false,
-        })
-      : [];
-
-    window.postMessage(
-      {
-        channel: CHANNEL,
-        direction: 'isolated_to_main_sync',
-        enabled: summary.enabled,
-        exclude_video_ids: excludeIds,
-      },
-      window.location.origin,
-    );
-  } catch {
-    // Non-fatal during startup.
-  }
-}
-
-/**
- * Queue constructive feedback ONLY for `block_channel_ids` or configured content `rules`,
- * never for `history_cache` or `picked`.
- * @param {Array<Record<string, any>>} cards
- * @param {Record<string, any>} rawNodesById
- * @param {Record<string, any>} profile
- */
-function enqueueConstructiveFeedback(cards, rawNodesById, profile) {
-  const fb = profile.feedback || {};
-  if (!fb.enabled) return;
-
-  for (const card of cards) {
-    const reason = matchFilterRules(card, profile.rules || {}, rawNodesById[card.video_id]);
-    if (reason === 'block_channel' && fb.on_block_channel && card.channel_id) {
-      ytFeedback.blockChannel({
-        channel_id: card.channel_id,
-        channel_name: card.channel_name,
-        feedback_token: card.feedback_tokens?.dont_recommend_channel || card.feedback_tokens?.not_interested || null,
-      });
-    } else if (reason === 'content_rule' && fb.on_filter_rules) {
-      ytFeedback.sendNotInterested({
-        video_id: card.video_id,
-        feedback_token: card.feedback_tokens?.not_interested || null,
-      });
-    }
-  }
-
-  ytFeedback.flushNext({ min_interval_ms: fb.min_interval_ms, max_per_minute: fb.max_per_minute }).catch(() => {});
-}
-
-/**
- * Remove already-rendered DOM card containers for excluded video IDs
- * (used when `ytInitialData` hydration ran before async rule evaluation).
- * @param {string[]} excludedIds
- */
-function pruneRenderedCardsByIds(excludedIds) {
-  if (!Array.isArray(excludedIds) || excludedIds.length === 0) return;
-  const idSet = new Set(excludedIds);
-  const selectors = 'ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer, yt-lockup-view-model, ytd-reel-item-renderer';
-  for (const el of document.querySelectorAll(selectors)) {
-    const link = el.querySelector('a[href*="/watch?v="], a[href*="/shorts/"]');
-    if (!link) continue;
-    const vid = extractVideoIdFromAnchor(link);
-    if (vid && idSet.has(vid)) {
-      el.remove();
-    }
-  }
-}
-
-/**
- * Process a feed JSON payload through the full pipeline.
- * @param {{ scope: any, raw_json: Record<string, any>, strip: boolean }} opts
- */
-async function runFeedPipeline({ scope, raw_json: rawJson, strip }) {
-  const summary = await callBackground('yt.ui.getPageSummary', {});
-  const profile = summary.active_profile;
-  if (!summary.enabled || !profile?.scopes?.[scope]) {
-    return { raw_json: strip ? rawJson : null };
-  }
-
-  const extracted = extractCardsWithRaw({ scope, raw_json: rawJson });
-  const ids = extracted.cards.map((c) => c.video_id);
-  const { entries } = await ytHistory.queryState({ video_ids: ids });
-
-  const evalRes = ytFilter.evaluateBatch({
-    scope,
-    cards: extracted.cards,
-    history_entries: entries,
-    profile,
-    raw_nodes_by_id: extracted.raw_nodes_by_id,
-  });
-
-  if (!strip && evalRes.excluded_video_ids.length > 0) {
-    pruneRenderedCardsByIds(evalRes.excluded_video_ids);
-  }
-
-  currentStats = {
-    total: currentStats.total + evalRes.stats.total,
-    kept: currentStats.kept + evalRes.stats.kept,
-    excluded_duplicate: currentStats.excluded_duplicate + evalRes.stats.excluded_duplicate,
-    excluded_history: currentStats.excluded_history + evalRes.stats.excluded_history,
-    excluded_rules: currentStats.excluded_rules + evalRes.stats.excluded_rules,
-  };
-
-  if (profile.history_cache?.enabled && evalRes.kept_video_ids.length > 0) {
-    await ytHistory.recordImpressions({
-      video_ids: evalRes.kept_video_ids,
-      ttl_hours: profile.history_cache.ttl_hours ?? 168,
-    });
-  }
-
-  enqueueConstructiveFeedback(extracted.cards, extracted.raw_nodes_by_id, profile);
-
-  let finalJson = rawJson;
-  if (strip && evalRes.excluded_video_ids.length > 0) {
-    finalJson = ytAdapter.stripCards({
-      scope,
-      raw_json: rawJson,
-      exclude_video_ids: evalRes.excluded_video_ids,
-    }).raw_json;
-  }
-
-  if (strip && profile.backfill?.enabled && evalRes.kept_video_ids.length < (profile.backfill.min_cards ?? 16)) {
-    const bf = await ytBackfill.fillIfNeeded({
-      scope,
-      kept_count: evalRes.kept_video_ids.length,
-      continuation_token: extracted.continuation_token,
-      pages_fetched: 0,
-      profile,
-    });
-    currentBackfillPages += bf.pages_fetched;
-    const bfKeptIds = bf.kept_video_ids || [];
-    if (profile.history_cache?.enabled && bfKeptIds.length > 0) {
-      await ytHistory.recordImpressions({
-        video_ids: bfKeptIds,
-        ttl_hours: profile.history_cache.ttl_hours ?? 168,
-      });
-    }
-    for (const p of bf.pages) {
-      currentStats.total += p.stats.total;
-      currentStats.kept += p.stats.kept;
-      currentStats.excluded_duplicate += p.stats.excluded_duplicate;
-      currentStats.excluded_history += p.stats.excluded_history;
-      currentStats.excluded_rules += p.stats.excluded_rules;
-    }
-    if (bf.pages.length > 0) {
-      finalJson = ytAdapter.mergeBackfillPages({
-        scope,
-        raw_json: finalJson,
-        backfill_pages: bf.pages,
-      });
-    }
-  }
-
-  const keptSet = new Set(evalRes.kept_video_ids);
-  for (const card of extracted.cards) {
-    let outcome = 'kept';
-    const ageTag = typeof card.published_age_hours === 'number' ? `${Math.round(card.published_age_hours)}h` : 'age:?';
-    let detail = `${card.raw_type || 'video'}(${ageTag})`;
-    if (!keptSet.has(card.video_id)) {
-      const ruleReason = matchFilterRules(card, profile.rules || {}, extracted.raw_nodes_by_id[card.video_id]);
-      if (ruleReason) {
-        outcome = 'rules';
-        detail = ruleReason;
-      } else if (entries[card.video_id]) {
-        outcome = 'history';
-        detail = entries[card.video_id].picked ? 'picked' : `seen:${entries[card.video_id].seen_count}`;
-      } else {
-        outcome = 'duplicate';
-        detail = 'intra_page';
-      }
-    }
-    currentDebugEntries.push({
-      video_id: card.video_id,
-      title: String(card.title || '').slice(0, 60),
-      outcome,
-      detail,
-    });
-  }
-  if (currentDebugEntries.length > 1000) {
-    currentDebugEntries = currentDebugEntries.slice(-1000);
-  }
-
-  await browser.runtime.sendMessage({
-    type: 'youryt_report_summary',
-    scope,
-    stats: currentStats,
-    backfill_pages: currentBackfillPages,
-    debug_entries: currentDebugEntries,
-    debug_logs: isoLog.getLogs(),
-  });
-  isoLog.info(`Pipeline ${scope}: total=${evalRes.stats.total}, kept=${evalRes.stats.kept}, excluded=${evalRes.excluded_video_ids.length}`);
-
-  await syncMainWorldMirror();
-  return { raw_json: strip ? finalJson : null };
-}
-
-// Listen for Main World messages
-window.addEventListener('message', async (event) => {
-  if (event.source !== window || !event.data || event.data.channel !== CHANNEL) return;
-  const msg = event.data;
-
-  if (msg.direction === 'main_to_isolated_log' && typeof msg.line === 'string') {
-    browser.runtime.sendMessage({ type: 'youryt_append_log', line: msg.line }).catch(() => {});
-    return;
-  }
-
-  if (msg.direction === 'main_to_isolated_reply' && msg.rpc) {
-    const entry = pendingMainExec.get(msg.rpc.id);
-    if (!entry) return;
-    clearTimeout(entry.timer);
-    pendingMainExec.delete(msg.rpc.id);
-    if (msg.rpc.error) entry.reject(new Error(msg.rpc.error.message || 'Main World error'));
-    else entry.resolve(msg.rpc.result);
-    return;
-  }
-
-  if (msg.direction === 'main_to_isolated' && msg.rpc) {
-    const { id, method, params } = msg.rpc;
-    try {
-      let result = null;
-      if (method === 'yt.internal.processInitialData') {
-        result = await runFeedPipeline({ scope: params.scope, raw_json: params.raw_json, strip: false });
-      } else if (method === 'yt.internal.processFeedResponse') {
-        result = await runFeedPipeline({ scope: params.scope, raw_json: params.raw_json, strip: true });
-      }
-      window.postMessage(
-        { channel: CHANNEL, direction: 'isolated_to_main_reply', rpc: { jsonrpc: '2.0', id, result } },
-        window.location.origin,
-      );
-    } catch (err) {
-      window.postMessage(
-        {
-          channel: CHANNEL,
-          direction: 'isolated_to_main_reply',
-          rpc: { jsonrpc: '2.0', id, error: { code: -32603, message: String(err?.message || err) } },
-        },
-        window.location.origin,
-      );
-    }
-  }
-});
-
-// Picked detection (middle-click or Ctrl/Cmd+click on video links)
 function extractVideoIdFromAnchor(target) {
   const anchor = target instanceof Element ? target.closest('a[href]') : null;
   if (!anchor) return null;
@@ -350,44 +55,189 @@ function extractVideoIdFromAnchor(target) {
   return null;
 }
 
+/** @param {MouseEvent} event */
 function handlePickEvent(event) {
   const isMiddleClick = event.type === 'auxclick' && event.button === 1;
   const isNewTabClick = event.type === 'click' && (event.ctrlKey || event.metaKey || event.shiftKey);
   if (!isMiddleClick && !isNewTabClick) return;
   const videoId = extractVideoIdFromAnchor(event.target);
   if (!videoId) return;
-  ytHistory
-    .markPicked({ video_id: videoId })
-    .then(() => syncMainWorldMirror())
-    .catch(() => {});
+  callBackground('yt.history.markPicked', { video_id: videoId }).catch(() => {});
 }
 
 document.addEventListener('auxclick', handlePickEvent, { capture: true });
 document.addEventListener('click', handlePickEvent, { capture: true });
 
-// Reset page dedup & stats on SPA navigation start
-window.addEventListener('yt-navigate-start', () => {
-  ytFilter.resetPage();
-  currentStats = { total: 0, kept: 0, excluded_duplicate: 0, excluded_history: 0, excluded_rules: 0 };
-  currentBackfillPages = 0;
-  currentDebugEntries = [];
-  syncMainWorldMirror();
+// Reset auto-load guard & record manual scroll activity whenever the user interacts
+function markManualScroll() {
+  autoLoadCount = 0;
+  userScrolled = true;
+}
+
+window.addEventListener('wheel', markManualScroll, { passive: true });
+window.addEventListener('touchmove', markManualScroll, { passive: true });
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'PageDown' || e.key === 'ArrowDown' || e.key === ' ') {
+    markManualScroll();
+  }
 });
 
-window.postMessage({ channel: CHANNEL, direction: 'isolated_to_main_ready' }, window.location.origin);
-syncMainWorldMirror();
-ytHistory.pruneExpired().catch(() => {});
+// Reset local counters only on SPA navigation start (never race Background tabSummaries)
+window.addEventListener('yt-navigate-start', () => {
+  autoLoadCount = 0;
+  userScrolled = false;
+  if (pendingNudgeTimer !== null) {
+    clearTimeout(pendingNudgeTimer);
+    pendingNudgeTimer = null;
+  }
+});
+
+/**
+ * Locate the currently visible feed container for the given scope.
+ * @param {string} scope
+ * @returns {Element}
+ */
+function getActiveFeedRoot(scope) {
+  if (scope === 'watch_next') {
+    return document.querySelector('#related') || document.querySelector('#secondary') || document.body;
+  }
+  if (scope === 'search') {
+    return document.querySelector('ytd-search:not([hidden])') || document.querySelector('ytd-search') || document.body;
+  }
+  return (
+    document.querySelector('ytd-browse:not([hidden]) #primary') ||
+    document.querySelector('ytd-browse:not([hidden])') ||
+    document.body
+  );
+}
+
+const VISIBLE_CARD_SELECTORS = [
+  'ytd-rich-item-renderer',
+  'ytd-video-renderer',
+  'ytd-compact-video-renderer',
+  'ytd-grid-video-renderer',
+  'yt-lockup-view-model',
+].join(', ');
+
+/**
+ * Count currently rendered, visible top-level video cards within `root`,
+ * ignoring nested card elements (`yt-lockup-view-model` inside `ytd-rich-item-renderer`).
+ * @param {Element} root
+ * @returns {number}
+ */
+export function countVisibleCards(root) {
+  let count = 0;
+  for (const el of root.querySelectorAll(VISIBLE_CARD_SELECTORS)) {
+    if (el.closest('[hidden]')) continue;
+    if (el.parentElement && el.parentElement.closest(VISIBLE_CARD_SELECTORS)) continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) count += 1;
+  }
+  return count;
+}
+
+const FLOOR_RETRY_DELAYS_MS = [350, 600, 1000];
+
+/**
+ * Trigger YouTube's native loader safely when visible cards fall below `min_visible_cards`,
+ * retrying up to 3 times if DOM `ytd-continuation-item-renderer` is still hydrating and
+ * holding scroll across animation frames so native `IntersectionObserver` observes the intersect.
+ *
+ * @param {{
+ *   scope: string,
+ *   native_scroll?: { enabled?: boolean, min_visible_cards?: number, max_auto_loads?: number }
+ * }} opts
+ * @param {number} [attempt]
+ */
+function scheduleViewportFloorCheck(opts, attempt = 0) {
+  const cfg = opts.native_scroll || {};
+  if (!cfg.enabled || !opts.scope) return;
+
+  const minVisible = typeof cfg.min_visible_cards === 'number' ? cfg.min_visible_cards : 12;
+  const maxAutoLoads = typeof cfg.max_auto_loads === 'number' ? cfg.max_auto_loads : 5;
+  if (maxAutoLoads <= 0 || autoLoadCount >= maxAutoLoads) return;
+
+  if (pendingNudgeTimer !== null) {
+    clearTimeout(pendingNudgeTimer);
+  }
+
+  const delay = FLOOR_RETRY_DELAYS_MS[Math.min(attempt, FLOOR_RETRY_DELAYS_MS.length - 1)];
+  pendingNudgeTimer = setTimeout(() => {
+    pendingNudgeTimer = null;
+    if (autoLoadCount >= maxAutoLoads) return;
+
+    const root = getActiveFeedRoot(opts.scope);
+    if (!root) return;
+
+    const visibleCount = countVisibleCards(root);
+    if (visibleCount >= minVisible) return;
+
+    const continuationEl = root.querySelector('ytd-continuation-item-renderer');
+    if (!continuationEl) {
+      if (attempt + 1 < FLOOR_RETRY_DELAYS_MS.length) {
+        scheduleViewportFloorCheck(opts, attempt + 1);
+      }
+      return;
+    }
+
+    autoLoadCount += 1;
+    userScrolled = false;
+    isoLog.info(
+      `Native-scroll floor nudge ${autoLoadCount}/${maxAutoLoads} (scope=${opts.scope}, visible=${visibleCount}<${minVisible})`,
+    );
+
+    const prevY = window.scrollY;
+    continuationEl.scrollIntoView({ behavior: 'auto', block: 'nearest' });
+    window.dispatchEvent(new Event('scroll'));
+    window.dispatchEvent(new Event('resize'));
+
+    // Keep the continuation element in view across frames so YouTube's IntersectionObserver triggers;
+    // only restore scrollY === 0 if the user has not manually scrolled in the meantime.
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        if (prevY === 0 && !userScrolled && window.scrollY !== prevY) {
+          window.scrollTo(0, 0);
+        }
+      }, 180);
+    });
+  }, delay);
+}
+
+/**
+ * Check active tab summary on initial mount / `yt-navigate-finish` so initial `main_frame`
+ * pages that rendered before listener registration still receive viewport-floor protection.
+ */
+async function triggerFloorCheckFromSummary() {
+  try {
+    const summary = await callBackground('yt.ui.getPageSummary', {});
+    const profile = summary?.active_profile;
+    if (!summary?.enabled || !summary?.scope || !profile?.scopes?.[summary.scope]) return;
+    scheduleViewportFloorCheck({
+      scope: summary.scope,
+      native_scroll: profile.native_scroll,
+    });
+  } catch {
+    // Non-fatal during startup.
+  }
+}
 
 browser.runtime.onMessage.addListener((msg) => {
-  if (msg?.type === 'youryt_reset_debug') {
-    currentDebugEntries = [];
+  if (!msg || typeof msg !== 'object') return;
+  if (msg.type === 'youryt_reset_debug') {
     isoLog.clear();
+    return;
+  }
+  if (msg.type === 'youryt_batch_filtered') {
+    scheduleViewportFloorCheck(msg, 0);
   }
 });
 
-browser.storage.onChanged.addListener((changes, areaName) => {
-  if (areaName !== 'local') return;
-  if (changes.youryt_profiles_bundle || changes.youryt_enabled) {
-    syncMainWorldMirror();
-  }
+window.addEventListener('yt-navigate-finish', () => {
+  void triggerFloorCheckFromSummary();
 });
+
+if (document.readyState === 'complete' || document.readyState === 'interactive') {
+  void triggerFloorCheckFromSummary();
+} else {
+  document.addEventListener('DOMContentLoaded', () => void triggerFloorCheckFromSummary(), { once: true });
+}

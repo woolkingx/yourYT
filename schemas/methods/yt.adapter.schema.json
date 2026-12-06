@@ -9,7 +9,8 @@
       "additionalProperties": false,
       "properties": {
         "scope": { "type": "string", "enum": ["home", "watch_next", "search", "subscriptions"] },
-        "raw_json": { "type": "object" }
+        "raw_json": { "type": "object" },
+        "locale": { "type": ["string", "null"] }
       }
     },
     "extractCards.result": {
@@ -31,9 +32,14 @@
       "properties": {
         "scope": { "type": "string", "enum": ["home", "watch_next", "search", "subscriptions"] },
         "raw_json": { "type": "object" },
+        "locale": { "type": ["string", "null"] },
         "exclude_video_ids": {
           "type": "array",
           "items": { "type": "string", "minLength": 1 }
+        },
+        "exclude_indices": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 0 }
         }
       }
     },

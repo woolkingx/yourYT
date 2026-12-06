@@ -343,9 +343,9 @@ function populateFormFromProfile(profile) {
   $('history-ttl').value = String(profile.history_cache?.ttl_hours ?? 168);
   $('history-max-imp').value = String(profile.history_cache?.max_impressions ?? 2);
 
-  $('backfill-enabled').checked = Boolean(profile.backfill?.enabled);
-  $('backfill-min').value = String(profile.backfill?.min_cards ?? 12);
-  $('backfill-max').value = String(profile.backfill?.max_pages ?? 2);
+  $('scroll-floor-enabled').checked = Boolean(profile.native_scroll?.enabled !== false);
+  $('scroll-floor-min').value = String(profile.native_scroll?.min_visible_cards ?? 12);
+  $('scroll-floor-max').value = String(profile.native_scroll?.max_auto_loads ?? 5);
 
   $('rule-shorts').checked = Boolean(profile.rules?.hide_shorts);
   $('rule-ads').checked = Boolean(profile.rules?.hide_ads);
@@ -446,7 +446,7 @@ function renderDebugSection(summary) {
   $('dbg-stat-dedup').textContent = String(st.excluded_duplicate ?? 0);
   $('dbg-stat-cooldown').textContent = String(st.excluded_history ?? 0);
   $('dbg-stat-excluded').textContent = String(st.excluded_rules ?? 0);
-  $('dbg-stat-refill').textContent = String(summary.backfill_pages ?? 0);
+  $('dbg-stat-refill').textContent = String(summary.batches_processed ?? 0);
   $('debug-retention').textContent = total > 0 ? t('retention', { pct: `${Math.round((kept / total) * 100)}%` }) : t('idle');
 
   renderDebugEntries(summary.debug_entries || []);
@@ -455,12 +455,27 @@ function renderDebugSection(summary) {
   logsEl.textContent = logLines.length > 0 ? logLines.join('\n') : t('no_logs');
 }
 
+async function checkHostPermission() {
+  try {
+    if (!browser.permissions?.contains) return true;
+    const granted = await withTimeout(
+      browser.permissions.contains({ origins: ['https://www.youtube.com/*'] }),
+      1500,
+      'permissions.contains',
+    );
+    $('perm-banner').hidden = granted;
+    return granted;
+  } catch {
+    return true;
+  }
+}
+
 async function refreshDebugSummaryOnly() {
   try {
     const summary = await rpc('yt.ui.getPageSummary', {});
     renderDebugSection(summary);
-  } catch {
-    // Keep existing debug view if transient RPC fails.
+  } catch (err) {
+    setStatus(t('load_failed', { msg: err?.message || 'RPC error' }), 2500);
   }
 }
 
@@ -481,6 +496,7 @@ async function refresh(opts = {}) {
     setViewState('loading');
   }
   try {
+    await checkHostPermission();
     const [summary, listRes] = await Promise.all([
       rpc('yt.ui.getPageSummary', {}),
       rpc('yt.profile.list', {}),
@@ -537,7 +553,8 @@ async function saveFormNow() {
   }
 
   const maxWatched = Number.parseInt($('rule-max-watched').value, 10);
-  const maxPages = Number.parseInt($('backfill-max').value, 10);
+  const maxAutoLoads = Number.parseInt($('scroll-floor-max').value, 10);
+  const minVisible = Number.parseInt($('scroll-floor-min').value, 10);
   const updated = {
     ...activeProfile,
     scopes: {
@@ -552,10 +569,10 @@ async function saveFormNow() {
       ttl_hours: Number.parseInt($('history-ttl').value, 10) || 168,
       max_impressions: Number.parseInt($('history-max-imp').value, 10) || 2,
     },
-    backfill: {
-      enabled: $('backfill-enabled').checked,
-      min_cards: Number.parseInt($('backfill-min').value, 10) || 12,
-      max_pages: Number.isFinite(maxPages) && maxPages >= 0 ? maxPages : 2,
+    native_scroll: {
+      enabled: $('scroll-floor-enabled').checked,
+      min_visible_cards: Number.isFinite(minVisible) && minVisible >= 1 ? Math.min(60, minVisible) : 12,
+      max_auto_loads: Number.isFinite(maxAutoLoads) && maxAutoLoads >= 0 ? Math.min(20, maxAutoLoads) : 5,
     },
     rules: {
       ...(activeProfile.rules || {}),
@@ -677,6 +694,15 @@ $('rule-search').addEventListener('input', () => renderRuleTable());
 $('rule-kind-filter').addEventListener('change', () => renderRuleTable());
 
 $('retry-btn').addEventListener('click', () => refresh());
+$('grant-perm-btn').addEventListener('click', async () => {
+  try {
+    const granted = await browser.permissions.request({ origins: ['https://www.youtube.com/*'] });
+    $('perm-banner').hidden = granted;
+    setStatus(granted ? t('perm_granted_hint') : t('perm_denied_hint'), 2500);
+  } catch (err) {
+    setStatus(t('perm_failed_hint', { msg: err?.message || '' }), 0);
+  }
+});
 $('debug-refresh-btn').addEventListener('click', () => void refreshDebugSummaryOnly());
 $('debug-clear-btn').addEventListener('click', async () => {
   try {
@@ -694,7 +720,7 @@ $('debug-copy-btn').addEventListener('click', async () => {
       scope: lastSummary?.scope || null,
       enabled: lastSummary?.enabled ?? true,
       stats: lastSummary?.stats || {},
-      backfill_pages: lastSummary?.backfill_pages ?? 0,
+      batches_processed: lastSummary?.batches_processed ?? 0,
       debug_logs: lastSummary?.debug_logs || [],
       debug_entries: lastSummary?.debug_entries || [],
     };

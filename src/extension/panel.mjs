@@ -98,7 +98,7 @@ function renderSummary(summary) {
   $('stat-dedup').textContent = String(dedup);
   $('stat-cooldown').textContent = String(cooldown);
   $('stat-excluded').textContent = String(excluded);
-  $('stat-refill').textContent = String(summary.backfill_pages ?? 0);
+  $('stat-refill').textContent = String(summary.batches_processed ?? 0);
 
   if (total > 0) {
     const pct = (n) => `${Math.round((n / total) * 100)}%`;

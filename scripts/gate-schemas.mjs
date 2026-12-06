@@ -11,7 +11,6 @@ const EXPECTED_METHODS = {
   'yt.history': ['recordImpressions', 'markPicked', 'queryState', 'pruneExpired'],
   'yt.profile': ['list', 'switchActive', 'upsert', 'exportImport'],
   'yt.filter': ['evaluateBatch'],
-  'yt.backfill': ['fillIfNeeded'],
   'yt.feedback': ['sendNotInterested', 'blockChannel'],
   'yt.ui': ['getPageSummary', 'setEnabled', 'togglePanel'],
 };
@@ -142,4 +141,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log(`Schema Gate PASSED: ${files.length} Draft-07 schema files verified, all $ref and 7-node RPC2 method contracts resolved.`);
+console.log(`Schema Gate PASSED: ${files.length} Draft-07 schema files verified, all $ref and 6-node RPC2 method contracts resolved.`);

@@ -25,6 +25,10 @@
       </header>
 
       <section id="state-loading" class="card state-box" data-i18n="loading_options">Loading settings...</section>
+      <section id="perm-banner" class="card banner warn" hidden>
+        <span data-i18n="perm_missing">YouTube site permission required</span>
+        <button id="grant-perm-btn" type="button" class="btn primary" data-i18n="perm_grant">Grant Access</button>
+      </section>
       <section id="state-error" class="card banner danger" hidden>
         <span id="error-text">Error</span>
         <button id="retry-btn" type="button" class="btn" data-i18n="retry">Retry</button>
@@ -61,15 +65,15 @@
           </section>
 
           <section class="card">
-            <h2 data-i18n="history_backfill_title">History Cooling &amp; Backfill</h2>
+            <h2 data-i18n="history_scroll_title">History Cooling &amp; Native Scroll Floor</h2>
             <div class="field-grid">
               <label><input id="history-enabled" type="checkbox" data-draft="true" /> <span data-i18n="history_enabled">Enable sliding-window cache</span></label>
               <label><input id="history-picked" type="checkbox" data-draft="true" /> <span data-i18n="history_picked">Exclude middle-clicked videos</span></label>
               <label><span data-i18n="history_ttl">TTL (hours)</span> <input id="history-ttl" type="number" min="1" max="720" data-draft="true" /></label>
               <label><span data-i18n="history_max_imp">Max impressions</span> <input id="history-max-imp" type="number" min="1" max="20" data-draft="true" /></label>
-              <label><input id="backfill-enabled" type="checkbox" data-draft="true" /> <span data-i18n="backfill_enabled">Enable auto-backfill</span></label>
-              <label><span data-i18n="backfill_min">Min kept cards</span> <input id="backfill-min" type="number" min="1" max="80" data-draft="true" /></label>
-              <label><span data-i18n="backfill_max">Max backfill pages</span> <input id="backfill-max" type="number" min="0" max="20" data-draft="true" /></label>
+              <label><input id="scroll-floor-enabled" type="checkbox" data-draft="true" /> <span data-i18n="scroll_floor_enabled">Enable native-scroll floor</span></label>
+              <label><span data-i18n="scroll_floor_min">Min visible cards</span> <input id="scroll-floor-min" type="number" min="1" max="60" data-draft="true" /></label>
+              <label><span data-i18n="scroll_floor_max">Max auto-loads</span> <input id="scroll-floor-max" type="number" min="0" max="20" data-draft="true" /></label>
             </div>
           </section>
 

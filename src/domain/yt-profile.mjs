@@ -16,13 +16,36 @@ export function buildDefaultProfile(profileSchema, schemaMap) {
         name: 'Default',
         scopes: {},
         history_cache: {},
-        backfill: {},
+        native_scroll: {},
         rules: {},
         feedback: {},
       },
       schemaMap,
     )
   );
+}
+
+/**
+ * Migrate legacy v0.1.0 `backfill` profile fields into `native_scroll`.
+ * @param {Record<string, any>} raw
+ * @returns {Record<string, any>}
+ */
+export function migrateLegacyProfile(raw) {
+  if (!raw || typeof raw !== 'object') return raw;
+  if (!Object.hasOwn(raw, 'backfill')) return raw;
+  const copy = { ...raw };
+  const bf = copy.backfill;
+  delete copy.backfill;
+  if (!copy.native_scroll && bf && typeof bf === 'object') {
+    const minCards = typeof bf.min_cards === 'number' ? Math.max(1, Math.min(60, Math.round(bf.min_cards))) : 12;
+    const maxPages = typeof bf.max_pages === 'number' ? Math.max(0, Math.min(20, Math.round(bf.max_pages))) : 5;
+    copy.native_scroll = {
+      enabled: bf.enabled !== false,
+      min_visible_cards: minCards,
+      max_auto_loads: maxPages,
+    };
+  }
+  return copy;
 }
 
 /**
@@ -44,7 +67,7 @@ export function createYtProfile({ storagePort, profileSchema, schemaMap }) {
     const raw = await storagePort.load();
     if (raw && Array.isArray(raw.profiles) && raw.profiles.length > 0) {
       const profiles = raw.profiles.map((p) =>
-        /** @type {Record<string, any>} */ (applySchemaDefaults(profileSchema, p, schemaMap)),
+        /** @type {Record<string, any>} */ (applySchemaDefaults(profileSchema, migrateLegacyProfile(p), schemaMap)),
       );
       const activeId =
         typeof raw.active_profile_id === 'string' && profiles.some((p) => p.id === raw.active_profile_id)
@@ -80,7 +103,7 @@ export function createYtProfile({ storagePort, profileSchema, schemaMap }) {
    */
   async function upsert(payload) {
     const normalized = /** @type {Record<string, any>} */ (
-      applySchemaDefaults(profileSchema, payload.profile, schemaMap)
+      applySchemaDefaults(profileSchema, migrateLegacyProfile(payload.profile), schemaMap)
     );
     const check = validateSchema(profileSchema, normalized, schemaMap);
     if (!check.valid) {
@@ -111,7 +134,9 @@ export function createYtProfile({ storagePort, profileSchema, schemaMap }) {
     }
     const normalizedProfiles = [];
     for (const p of payload.bundle.profiles) {
-      const normalized = /** @type {Record<string, any>} */ (applySchemaDefaults(profileSchema, p, schemaMap));
+      const normalized = /** @type {Record<string, any>} */ (
+        applySchemaDefaults(profileSchema, migrateLegacyProfile(p), schemaMap)
+      );
       const check = validateSchema(profileSchema, normalized, schemaMap);
       if (!check.valid) {
         throw createRpcErrorObject(RPC2_ERROR_CODES.INVALID_PARAMS, `Invalid profile "${p?.id}" in import bundle`, check.errors);

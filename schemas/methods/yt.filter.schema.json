@@ -21,6 +21,10 @@
         "raw_nodes_by_id": {
           "type": "object",
           "additionalProperties": { "type": "object" }
+        },
+        "raw_nodes_by_index": {
+          "type": "array",
+          "items": { "type": "object" }
         }
       }
     },
@@ -36,6 +40,22 @@
         "excluded_video_ids": {
           "type": "array",
           "items": { "type": "string", "minLength": 1 }
+        },
+        "excluded_indices": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 0 }
+        },
+        "outcomes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["status", "reason"],
+            "additionalProperties": false,
+            "properties": {
+              "status": { "type": "string", "enum": ["kept", "duplicate", "history", "rules"] },
+              "reason": { "type": "string" }
+            }
+          }
         },
         "stats": {
           "type": "object",

@@ -179,6 +179,65 @@ function compilePatternRule(raw) {
 }
 
 /**
+ * Cache compiled `block_patterns` per `rules.block_patterns` array identity
+ * so multi-card batch evaluation compiles each rule list at most once.
+ * @type {WeakMap<Array<unknown>, { compiled: Array<{ target: 'any' | 'title' | 'channel', test: (value: string) => boolean }>, needsOtherStrings: boolean }>}
+ */
+const blockPatternCache = new WeakMap();
+
+/**
+ * Cache compiled `block_title_regex` per array identity.
+ * @type {WeakMap<Array<unknown>, RegExp[]>}
+ */
+const titleRegexCache = new WeakMap();
+
+/**
+ * Compile and cache `rules.block_patterns`.
+ * @param {Array<unknown>} patterns
+ */
+function getCompiledBlockPatterns(patterns) {
+  const cached = blockPatternCache.get(patterns);
+  if (cached) return cached;
+
+  const compiled = [];
+  let needsOtherStrings = false;
+  for (const entry of patterns) {
+    const raw = typeof entry === 'string' ? entry : /** @type {any} */ (entry)?.pattern;
+    if (typeof raw !== 'string' || raw.length === 0) continue;
+    const matcher = compilePatternRule(raw);
+    if (!matcher) continue;
+    if (matcher.target === 'any') needsOtherStrings = true;
+    compiled.push(matcher);
+  }
+  const res = { compiled, needsOtherStrings };
+  blockPatternCache.set(patterns, res);
+  return res;
+}
+
+/**
+ * Compile and cache legacy `rules.block_title_regex`.
+ * @param {Array<unknown>} list
+ * @returns {RegExp[]}
+ */
+function getCompiledTitleRegexes(list) {
+  const cached = titleRegexCache.get(list);
+  if (cached) return cached;
+
+  const compiled = [];
+  for (const pat of list) {
+    if (typeof pat === 'string' && pat.length > 0) {
+      try {
+        compiled.push(new RegExp(pat, 'i'));
+      } catch {
+        // Ignore invalid user regex.
+      }
+    }
+  }
+  titleRegexCache.set(list, compiled);
+  return compiled;
+}
+
+/**
  * Determine whether a card violates any `FilterProfile.rules` condition.
  * Returns `'block_channel'` | `'content_rule'` | `'flag_rule'` | `null`.
  * @param {Record<string, any>} card
@@ -188,16 +247,7 @@ function compilePatternRule(raw) {
  */
 export function matchFilterRules(card, rules, rawNode) {
   if (Array.isArray(rules.block_patterns) && rules.block_patterns.length > 0) {
-    const compiled = [];
-    let needsOtherStrings = false;
-    for (const entry of rules.block_patterns) {
-      const raw = typeof entry === 'string' ? entry : entry?.pattern;
-      if (typeof raw !== 'string' || raw.length === 0) continue;
-      const matcher = compilePatternRule(raw);
-      if (!matcher) continue;
-      if (matcher.target === 'any') needsOtherStrings = true;
-      compiled.push(matcher);
-    }
+    const { compiled, needsOtherStrings } = getCompiledBlockPatterns(rules.block_patterns);
 
     if (compiled.length > 0) {
       const titleStr = typeof card.title === 'string' ? card.title : '';
@@ -274,16 +324,11 @@ export function matchFilterRules(card, rules, rawNode) {
     }
   }
 
-  if (Array.isArray(rules.block_title_regex)) {
-    for (const pat of rules.block_title_regex) {
-      if (typeof pat === 'string' && pat.length > 0) {
-        try {
-          if (new RegExp(pat, 'i').test(card.title || '')) {
-            return 'content_rule';
-          }
-        } catch {
-          // Ignore invalid user regex without crashing the feed.
-        }
+  if (Array.isArray(rules.block_title_regex) && rules.block_title_regex.length > 0) {
+    for (const re of getCompiledTitleRegexes(rules.block_title_regex)) {
+      if (re.global || re.sticky) re.lastIndex = 0;
+      if (re.test(card.title || '')) {
+        return 'content_rule';
       }
     }
   }
@@ -300,15 +345,43 @@ export function matchFilterRules(card, rules, rawNode) {
   return null;
 }
 
+export const MAX_SEEN_IN_PAGE = 2000;
+
 /**
- * Create a `yt.filter` node owning per-page deduplication state (`seenInPage`).
+ * Create a `yt.filter` node owning per-page deduplication state (`seenInPage`, FIFO-capped).
  */
 export function createYtFilter() {
   /** @type {Set<string>} */
   const seenInPage = new Set();
 
+  /** @param {string} id */
+  function rememberSeen(id) {
+    if (seenInPage.has(id)) return;
+    seenInPage.add(id);
+    if (seenInPage.size > MAX_SEEN_IN_PAGE) {
+      const oldest = seenInPage.values().next().value;
+      if (oldest !== undefined) seenInPage.delete(oldest);
+    }
+  }
+
   function resetPage() {
     seenInPage.clear();
+  }
+
+  /** @returns {string[]} */
+  function exportSeenIds() {
+    const all = Array.from(seenInPage);
+    return all.length > MAX_SEEN_IN_PAGE ? all.slice(-MAX_SEEN_IN_PAGE) : all;
+  }
+
+  /** @param {unknown} ids */
+  function hydrateSeenIds(ids) {
+    if (!Array.isArray(ids)) return;
+    seenInPage.clear();
+    const tail = ids.length > MAX_SEEN_IN_PAGE ? ids.slice(-MAX_SEEN_IN_PAGE) : ids;
+    for (const id of tail) {
+      if (typeof id === 'string' && id.length > 0) seenInPage.add(id);
+    }
   }
 
   /**
@@ -320,13 +393,25 @@ export function createYtFilter() {
    *   cards: Array<Record<string, any>>,
    *   history_entries: Record<string, { seen_count: number, picked: boolean }>,
    *   profile: Record<string, any>,
-   *   raw_nodes_by_id?: Record<string, Record<string, any>>
+   *   raw_nodes_by_id?: Record<string, Record<string, any>>,
+   *   raw_nodes_by_index?: Array<Record<string, any>>
    * }} payload
    */
   function evaluateBatch(payload) {
-    const { scope, cards, history_entries: historyEntries, profile, raw_nodes_by_id: rawNodesById = {} } = payload;
+    const {
+      scope,
+      cards,
+      history_entries: historyEntries,
+      profile,
+      raw_nodes_by_id: rawNodesById = {},
+      raw_nodes_by_index: rawNodesByIndex = null,
+    } = payload;
     const keptVideoIds = [];
     const excludedVideoIds = [];
+    /** @type {number[]} */
+    const excludedIndices = [];
+    /** @type {Array<{ status: 'kept' | 'duplicate' | 'history' | 'rules', reason: string }>} */
+    const outcomes = [];
     const stats = {
       total: cards.length,
       kept: 0,
@@ -339,10 +424,17 @@ export function createYtFilter() {
     if (!scopeEnabled) {
       for (const card of cards) {
         keptVideoIds.push(card.video_id);
-        seenInPage.add(card.video_id);
+        rememberSeen(card.video_id);
+        outcomes.push({ status: 'kept', reason: 'scope_disabled' });
       }
       stats.kept = keptVideoIds.length;
-      return { kept_video_ids: keptVideoIds, excluded_video_ids: excludedVideoIds, stats };
+      return {
+        kept_video_ids: keptVideoIds,
+        excluded_video_ids: excludedVideoIds,
+        excluded_indices: excludedIndices,
+        outcomes,
+        stats,
+      };
     }
 
     const historyCfg = profile.history_cache || {};
@@ -350,39 +442,50 @@ export function createYtFilter() {
     const maxImpressions = typeof historyCfg.max_impressions === 'number' ? historyCfg.max_impressions : 2;
     const excludePicked = historyCfg.exclude_picked !== false;
 
-    for (const card of cards) {
+    for (let i = 0; i < cards.length; i += 1) {
+      const card = cards[i];
       const id = card.video_id;
 
       if (seenInPage.has(id)) {
         excludedVideoIds.push(id);
+        excludedIndices.push(i);
+        outcomes.push({ status: 'duplicate', reason: 'intra_page' });
         stats.excluded_duplicate += 1;
         continue;
       }
-      seenInPage.add(id);
+      rememberSeen(id);
 
       if (historyEnabled && historyEntries && Object.hasOwn(historyEntries, id)) {
         const entry = historyEntries[id];
         if (entry && ((excludePicked && entry.picked) || (!entry.picked && entry.seen_count >= maxImpressions))) {
           excludedVideoIds.push(id);
+          excludedIndices.push(i);
+          outcomes.push({ status: 'history', reason: entry.picked ? 'picked' : `seen:${entry.seen_count}` });
           stats.excluded_history += 1;
           continue;
         }
       }
 
-      const ruleMatch = matchFilterRules(card, profile.rules || {}, rawNodesById[id]);
+      const rawNode = rawNodesByIndex?.[i] ?? rawNodesById[id];
+      const ruleMatch = matchFilterRules(card, profile.rules || {}, rawNode);
       if (ruleMatch !== null) {
         excludedVideoIds.push(id);
+        excludedIndices.push(i);
+        outcomes.push({ status: 'rules', reason: ruleMatch });
         stats.excluded_rules += 1;
         continue;
       }
 
       keptVideoIds.push(id);
+      outcomes.push({ status: 'kept', reason: 'kept' });
     }
 
     stats.kept = keptVideoIds.length;
     return {
       kept_video_ids: keptVideoIds,
       excluded_video_ids: excludedVideoIds,
+      excluded_indices: excludedIndices,
+      outcomes,
       stats,
     };
   }
@@ -390,5 +493,7 @@ export function createYtFilter() {
   return Object.freeze({
     evaluateBatch,
     resetPage,
+    exportSeenIds,
+    hydrateSeenIds,
   });
 }
