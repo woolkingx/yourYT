@@ -1,0 +1,10 @@
+{
+  "extName": {
+    "message": "yourYT - YouTube Feed Filter",
+    "description": "Extension display name"
+  },
+  "extDesc": {
+    "message": "Filter unwanted YouTube recommendations before rendering using keywords, Regex, and channel rules.",
+    "description": "Extension description"
+  }
+}

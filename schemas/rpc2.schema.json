@@ -1,0 +1,55 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "yt.rpc2.schema.json",
+  "title": "JSON-RPC 2.0 Envelope",
+  "description": "Canonical JSON-RPC 2.0 request, success response, and error response envelopes.",
+  "definitions": {
+    "id": {
+      "type": ["string", "number"]
+    },
+    "request": {
+      "type": "object",
+      "required": ["jsonrpc", "id", "method", "params"],
+      "additionalProperties": false,
+      "properties": {
+        "jsonrpc": { "const": "2.0" },
+        "id": { "$ref": "#/definitions/id" },
+        "method": {
+          "type": "string",
+          "pattern": "^yt\\.[a-z][a-z0-9_]*\\.[a-zA-Z][a-zA-Z0-9_]*$"
+        },
+        "params": { "type": "object" }
+      }
+    },
+    "error_object": {
+      "type": "object",
+      "required": ["code", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "code": { "type": "integer" },
+        "message": { "type": "string", "minLength": 1 },
+        "data": {}
+      }
+    },
+    "success_response": {
+      "type": "object",
+      "required": ["jsonrpc", "id", "result"],
+      "additionalProperties": false,
+      "properties": {
+        "jsonrpc": { "const": "2.0" },
+        "id": { "type": ["string", "number", "null"] },
+        "result": {}
+      }
+    },
+    "error_response": {
+      "type": "object",
+      "required": ["jsonrpc", "id", "error"],
+      "additionalProperties": false,
+      "properties": {
+        "jsonrpc": { "const": "2.0" },
+        "id": { "type": ["string", "number", "null"] },
+        "error": { "$ref": "#/definitions/error_object" }
+      }
+    }
+  }
+}

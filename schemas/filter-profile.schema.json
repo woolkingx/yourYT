@@ -1,0 +1,96 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "yt.filter_profile.schema.json",
+  "type": "object",
+  "required": ["id", "name", "scopes", "history_cache", "backfill", "rules"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "scopes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "home": { "type": "boolean", "default": true },
+        "watch_next": { "type": "boolean", "default": true },
+        "search": { "type": "boolean", "default": false },
+        "subscriptions": { "type": "boolean", "default": false }
+      }
+    },
+    "history_cache": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "ttl_hours": { "type": "integer", "minimum": 1, "maximum": 720, "default": 168 },
+        "max_impressions": { "type": "integer", "minimum": 1, "maximum": 20, "default": 2 },
+        "exclude_picked": { "type": "boolean", "default": true }
+      }
+    },
+    "backfill": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "min_cards": { "type": "integer", "minimum": 1, "maximum": 80, "default": 16 },
+        "max_pages": { "type": "integer", "minimum": 0, "maximum": 20, "default": 5 }
+      }
+    },
+    "rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hide_shorts": { "type": "boolean", "default": true },
+        "hide_ads": { "type": "boolean", "default": true },
+        "hide_mix": { "type": "boolean", "default": true },
+        "hide_live": { "type": "boolean", "default": false },
+        "hide_members_only": { "type": "boolean", "default": true },
+        "max_watched_percent": { "type": "integer", "minimum": 0, "maximum": 100, "default": 80 },
+        "min_views": { "type": ["integer", "null"], "minimum": 0, "default": null },
+        "max_views": { "type": ["integer", "null"], "minimum": 0, "default": null },
+        "min_duration_sec": { "type": ["integer", "null"], "minimum": 0, "default": null },
+        "max_duration_sec": { "type": ["integer", "null"], "minimum": 0, "default": null },
+        "min_age_hours": { "type": ["number", "null"], "minimum": 0, "default": null },
+        "max_age_hours": { "type": ["number", "null"], "minimum": 0, "default": null },
+        "block_patterns": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "default": []
+        },
+        "block_channel_ids": { "type": "array", "items": { "type": "string" }, "default": [] },
+        "block_title_keywords": { "type": "array", "items": { "type": "string" }, "default": [] },
+        "block_title_regex": { "type": "array", "items": { "type": "string" }, "default": [] },
+        "exclude_json_paths": {
+          "type": "array",
+          "description": "Exclude rules against raw JSON nodes (dot.path + operator + target value).",
+          "items": {
+            "type": "object",
+            "required": ["path", "op"],
+            "additionalProperties": false,
+            "properties": {
+              "path": { "type": "string" },
+              "op": { "type": "string", "enum": ["exists", "eq", "contains", "regex"] },
+              "value": { "type": ["string", "number", "boolean", "null"] }
+            }
+          },
+          "default": []
+        }
+      }
+    },
+    "feedback": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "on_block_channel": { "type": "boolean", "default": true },
+        "on_filter_rules": { "type": "boolean", "default": false },
+        "min_interval_ms": { "type": "integer", "minimum": 1000, "maximum": 60000, "default": 4000 },
+        "max_per_minute": { "type": "integer", "minimum": 1, "maximum": 15, "default": 5 }
+      },
+      "default": {}
+    }
+  }
+}

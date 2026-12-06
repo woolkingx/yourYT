@@ -1,0 +1,97 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "yt.history.schema.json",
+  "title": "yt.history RPC2 method contracts",
+  "definitions": {
+    "historyEntry": {
+      "type": "object",
+      "required": ["video_id", "seen_count", "picked", "last_seen_at", "expires_at"],
+      "additionalProperties": false,
+      "properties": {
+        "video_id": { "type": "string", "minLength": 1 },
+        "seen_count": { "type": "integer", "minimum": 0 },
+        "picked": { "type": "boolean" },
+        "last_seen_at": { "type": "integer", "minimum": 0 },
+        "expires_at": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "recordImpressions.params": {
+      "type": "object",
+      "required": ["video_ids", "ttl_hours"],
+      "additionalProperties": false,
+      "properties": {
+        "video_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "ttl_hours": { "type": "integer", "minimum": 1, "maximum": 720 },
+        "now_ms": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "recordImpressions.result": {
+      "type": "object",
+      "required": ["updated_count"],
+      "additionalProperties": false,
+      "properties": {
+        "updated_count": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "markPicked.params": {
+      "type": "object",
+      "required": ["video_id"],
+      "additionalProperties": false,
+      "properties": {
+        "video_id": { "type": "string", "minLength": 1 },
+        "ttl_hours": { "type": "integer", "minimum": 1, "maximum": 720 },
+        "now_ms": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "markPicked.result": {
+      "type": "object",
+      "required": ["video_id", "picked"],
+      "additionalProperties": false,
+      "properties": {
+        "video_id": { "type": "string", "minLength": 1 },
+        "picked": { "type": "boolean" }
+      }
+    },
+    "queryState.params": {
+      "type": "object",
+      "required": ["video_ids"],
+      "additionalProperties": false,
+      "properties": {
+        "video_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "now_ms": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "queryState.result": {
+      "type": "object",
+      "required": ["entries"],
+      "additionalProperties": false,
+      "properties": {
+        "entries": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/definitions/historyEntry" }
+        }
+      }
+    },
+    "pruneExpired.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "now_ms": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "pruneExpired.result": {
+      "type": "object",
+      "required": ["pruned_count"],
+      "additionalProperties": false,
+      "properties": {
+        "pruned_count": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

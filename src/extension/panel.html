@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>yourYT</title>
+    <link rel="stylesheet" href="themes.css" />
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <body class="popup-body">
+    <header class="popup-header">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="#fff">
+            <polygon points="6.5 4.5 19.5 12 6.5 19.5 6.5 4.5"></polygon>
+          </svg>
+        </div>
+        <span class="brand-name">yourYT</span>
+        <span id="status-badge" class="status-pill">
+          <span class="status-dot"></span>
+          <span id="status-text">idle</span>
+        </span>
+      </div>
+
+      <div class="header-controls">
+        <select id="theme-select" class="theme-select" aria-label="Theme"></select>
+        <label class="master-wrap">
+          <span id="master-label" data-i18n="enabled">Active</span>
+          <input id="enabled-toggle" type="checkbox" class="switch master" checked />
+        </label>
+      </div>
+    </header>
+
+    <main class="popup-main">
+      <section id="state-loading" class="popup-card state-box" data-i18n="loading_panel">Loading settings &amp; page summary...</section>
+
+      <section id="state-error" class="popup-card banner danger" hidden>
+        <span id="error-text">Error</span>
+        <button id="retry-btn" type="button" class="btn" data-i18n="retry">Retry</button>
+      </section>
+
+      <div id="state-data" class="popup-stack" hidden>
+        <section id="perm-banner" class="banner warn" hidden>
+          <span data-i18n="perm_missing">YouTube site permission required</span>
+          <button id="grant-perm-btn" type="button" class="btn primary" data-i18n="perm_grant">Grant Access</button>
+        </section>
+
+        <!-- 1. Active Profile -->
+        <section class="popup-card profile-row">
+          <label for="profile-select" class="profile-label" data-i18n="current_profile">Active Profile</label>
+          <select id="profile-select" class="profile-select"></select>
+        </section>
+
+        <!-- 2. Page Filter Stats -->
+        <section class="popup-card">
+          <div class="card-head">
+            <span data-i18n="page_stats">Page Filter Stats</span>
+            <span id="retention-text" class="meta" data-i18n="idle">Idle</span>
+          </div>
+          <div class="stats-row">
+            <div class="stat-cell">
+              <div class="stat-label" data-i18n="stat_total">Total</div>
+              <div id="stat-total" class="stat-val">0</div>
+            </div>
+            <div class="stat-cell">
+              <div class="stat-label" data-i18n="stat_kept">Kept</div>
+              <div id="stat-kept" class="stat-val c-kept">0</div>
+            </div>
+            <div class="stat-cell">
+              <div class="stat-label" data-i18n="stat_dedup">Dedup</div>
+              <div id="stat-dedup" class="stat-val c-dedup">0</div>
+            </div>
+            <div class="stat-cell">
+              <div class="stat-label" data-i18n="stat_cooldown">Cooled</div>
+              <div id="stat-cooldown" class="stat-val c-cool">0</div>
+            </div>
+            <div class="stat-cell">
+              <div class="stat-label" data-i18n="stat_excluded">Rules</div>
+              <div id="stat-excluded" class="stat-val c-excl">0</div>
+            </div>
+            <div class="stat-cell">
+              <div class="stat-label" data-i18n="stat_refill">Refill</div>
+              <div id="stat-refill" class="stat-val c-refill">0</div>
+            </div>
+          </div>
+          <div class="ratio-bar" aria-hidden="true">
+            <span id="bar-kept" style="width:0%"></span>
+            <span id="bar-dedup" style="width:0%"></span>
+            <span id="bar-cooldown" style="width:0%"></span>
+            <span id="bar-excluded" style="width:0%"></span>
+          </div>
+          <div id="stats-hint" class="stats-hint" data-i18n="stats_empty_hint">No feed intercepted yet (open or reload a YouTube page).</div>
+        </section>
+
+        <!-- 3. Scopes -->
+        <section class="popup-card">
+          <div class="card-head">
+            <span><span data-i18n="scopes_title">Scopes</span></span>
+            <span id="scope-count" class="meta">0/4</span>
+          </div>
+          <div class="switch-list">
+            <label class="switch-row">
+              <span><span class="switch-title" data-i18n="scope_home">Home</span></span>
+              <input id="scope-home" type="checkbox" class="switch" data-scope="home" />
+            </label>
+            <label class="switch-row">
+              <span><span class="switch-title" data-i18n="scope_watch">Watch Next</span></span>
+              <input id="scope-watch" type="checkbox" class="switch" data-scope="watch_next" />
+            </label>
+            <label class="switch-row">
+              <span><span class="switch-title" data-i18n="scope_search">Search</span></span>
+              <input id="scope-search" type="checkbox" class="switch" data-scope="search" />
+            </label>
+            <label class="switch-row">
+              <span><span class="switch-title" data-i18n="scope_subs">Subscriptions</span></span>
+              <input id="scope-subs" type="checkbox" class="switch" data-scope="subscriptions" />
+            </label>
+          </div>
+        </section>
+
+        <!-- 4. Quick Filters -->
+        <section class="popup-card">
+          <div class="card-head">
+            <span data-i18n="quick_filters">Quick Filters</span>
+            <span id="filter-count" class="meta">0/5</span>
+          </div>
+          <div class="switch-list">
+            <label class="switch-row">
+              <span class="switch-title" data-i18n="hide_shorts">Hide Shorts</span>
+              <input id="rule-shorts" type="checkbox" class="switch" data-filter="hide_shorts" />
+            </label>
+            <label class="switch-row">
+              <span class="switch-title" data-i18n="hide_ads">Hide Ads</span>
+              <input id="rule-ads" type="checkbox" class="switch" data-filter="hide_ads" />
+            </label>
+            <label class="switch-row">
+              <span class="switch-title" data-i18n="hide_mix">Hide Mixes</span>
+              <input id="rule-mix" type="checkbox" class="switch" data-filter="hide_mix" />
+            </label>
+            <label class="switch-row">
+              <span class="switch-title" data-i18n="hide_live">Hide Live</span>
+              <input id="rule-live" type="checkbox" class="switch" data-filter="hide_live" />
+            </label>
+            <label class="switch-row">
+              <span class="switch-title" data-i18n="hide_members">Members-Only</span>
+              <input id="rule-members" type="checkbox" class="switch" data-filter="hide_members_only" />
+            </label>
+          </div>
+        </section>
+
+        <!-- 5. More Settings Button -->
+        <button id="open-options-btn" type="button" class="more-btn">
+          <span data-i18n="more_settings">More Settings</span>
+          <span class="hint" data-i18n="more_settings_hint">Rules &amp; Advanced ›</span>
+        </button>
+      </div>
+    </main>
+
+    <script type="module" src="panel.mjs"></script>
+  </body>
+</html>

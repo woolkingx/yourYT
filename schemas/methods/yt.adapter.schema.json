@@ -1,0 +1,50 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "yt.adapter.schema.json",
+  "title": "yt.adapter RPC2 method contracts",
+  "definitions": {
+    "extractCards.params": {
+      "type": "object",
+      "required": ["scope", "raw_json"],
+      "additionalProperties": false,
+      "properties": {
+        "scope": { "type": "string", "enum": ["home", "watch_next", "search", "subscriptions"] },
+        "raw_json": { "type": "object" }
+      }
+    },
+    "extractCards.result": {
+      "type": "object",
+      "required": ["cards", "continuation_token"],
+      "additionalProperties": false,
+      "properties": {
+        "cards": {
+          "type": "array",
+          "items": { "$ref": "../video-card.schema.json" }
+        },
+        "continuation_token": { "type": ["string", "null"], "default": null }
+      }
+    },
+    "stripCards.params": {
+      "type": "object",
+      "required": ["scope", "raw_json", "exclude_video_ids"],
+      "additionalProperties": false,
+      "properties": {
+        "scope": { "type": "string", "enum": ["home", "watch_next", "search", "subscriptions"] },
+        "raw_json": { "type": "object" },
+        "exclude_video_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "stripCards.result": {
+      "type": "object",
+      "required": ["raw_json", "removed_count"],
+      "additionalProperties": false,
+      "properties": {
+        "raw_json": { "type": "object" },
+        "removed_count": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

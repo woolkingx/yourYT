@@ -1,0 +1,88 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "yt.profile.schema.json",
+  "title": "yt.profile RPC2 method contracts",
+  "definitions": {
+    "list.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
+    },
+    "list.result": {
+      "type": "object",
+      "required": ["active_profile_id", "profiles"],
+      "additionalProperties": false,
+      "properties": {
+        "active_profile_id": { "type": "string", "minLength": 1 },
+        "profiles": {
+          "type": "array",
+          "items": { "$ref": "../filter-profile.schema.json" }
+        }
+      }
+    },
+    "switchActive.params": {
+      "type": "object",
+      "required": ["profile_id"],
+      "additionalProperties": false,
+      "properties": {
+        "profile_id": { "type": "string", "minLength": 1 }
+      }
+    },
+    "switchActive.result": {
+      "type": "object",
+      "required": ["active_profile_id"],
+      "additionalProperties": false,
+      "properties": {
+        "active_profile_id": { "type": "string", "minLength": 1 }
+      }
+    },
+    "upsert.params": {
+      "type": "object",
+      "required": ["profile"],
+      "additionalProperties": false,
+      "properties": {
+        "profile": { "$ref": "../filter-profile.schema.json" }
+      }
+    },
+    "upsert.result": {
+      "type": "object",
+      "required": ["profile"],
+      "additionalProperties": false,
+      "properties": {
+        "profile": { "$ref": "../filter-profile.schema.json" }
+      }
+    },
+    "exportImport.params": {
+      "type": "object",
+      "required": ["mode"],
+      "additionalProperties": false,
+      "properties": {
+        "mode": { "type": "string", "enum": ["export", "import"] },
+        "bundle": {
+          "type": "object",
+          "required": ["active_profile_id", "profiles"],
+          "additionalProperties": false,
+          "properties": {
+            "active_profile_id": { "type": "string", "minLength": 1 },
+            "profiles": {
+              "type": "array",
+              "items": { "$ref": "../filter-profile.schema.json" }
+            }
+          }
+        }
+      }
+    },
+    "exportImport.result": {
+      "type": "object",
+      "required": ["active_profile_id", "profiles"],
+      "additionalProperties": false,
+      "properties": {
+        "active_profile_id": { "type": "string", "minLength": 1 },
+        "profiles": {
+          "type": "array",
+          "items": { "$ref": "../filter-profile.schema.json" }
+        }
+      }
+    }
+  }
+}

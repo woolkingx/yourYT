@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title data-i18n="options_page_title">yourYT — Rules &amp; Advanced Settings</title>
+    <link rel="stylesheet" href="themes.css" />
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <body class="full-tab">
+    <main id="app" class="container">
+      <header class="header">
+        <div class="brand">
+          <h1 data-i18n="options_header">yourYT Settings</h1>
+          <span id="scope-badge" class="badge">options</span>
+        </div>
+        <div class="row">
+          <select id="lang-select" class="theme-select" aria-label="Language"></select>
+          <select id="theme-select" class="theme-select" aria-label="Theme"></select>
+          <label class="switch-inline">
+            <input id="master-enabled" type="checkbox" class="switch master" />
+            <span id="enabled-label" data-i18n="enabled">Active</span>
+          </label>
+        </div>
+      </header>
+
+      <section id="state-loading" class="card state-box" data-i18n="loading_options">Loading settings...</section>
+      <section id="state-error" class="card banner danger" hidden>
+        <span id="error-text">Error</span>
+        <button id="retry-btn" type="button" class="btn" data-i18n="retry">Retry</button>
+      </section>
+
+      <div id="state-data" class="container" hidden>
+        <nav class="tabs" role="tablist">
+          <button type="button" class="tab-btn active" data-tab="overview" data-i18n="tab_overview">Rules &amp; Profiles</button>
+          <button type="button" class="tab-btn" data-tab="filters" data-i18n="tab_filters">Keywords &amp; Regex List</button>
+          <button type="button" class="tab-btn" data-tab="debug" data-i18n="tab_debug">Debug</button>
+        </nav>
+
+        <!-- Tab 1: Profile & Rules -->
+        <div id="tab-overview" class="tab-panel container">
+          <section class="card">
+            <h2 data-i18n="profile_mgmt">Profile Management</h2>
+            <div class="row">
+              <select id="profile-select"></select>
+              <button id="new-profile-btn" type="button" class="btn" data-i18n="new_profile">New Profile</button>
+              <button id="export-btn" type="button" class="btn" data-i18n="export_json">Export JSON</button>
+              <button id="import-btn" type="button" class="btn" data-i18n="import_json">Import JSON</button>
+              <input id="import-file" type="file" accept="application/json" hidden />
+            </div>
+          </section>
+
+          <section class="card">
+            <h2 data-i18n="scopes_title">Scopes</h2>
+            <div class="toggle-grid">
+              <label><input id="scope-home" type="checkbox" data-draft="true" /> <span data-i18n="scope_home">Home</span></label>
+              <label><input id="scope-watch" type="checkbox" data-draft="true" /> <span data-i18n="scope_watch">Watch Next</span></label>
+              <label><input id="scope-search" type="checkbox" data-draft="true" /> <span data-i18n="scope_search">Search</span></label>
+              <label><input id="scope-subs" type="checkbox" data-draft="true" /> <span data-i18n="scope_subs">Subscriptions</span></label>
+            </div>
+          </section>
+
+          <section class="card">
+            <h2 data-i18n="history_backfill_title">History Cooling &amp; Backfill</h2>
+            <div class="field-grid">
+              <label><input id="history-enabled" type="checkbox" data-draft="true" /> <span data-i18n="history_enabled">Enable sliding-window cache</span></label>
+              <label><input id="history-picked" type="checkbox" data-draft="true" /> <span data-i18n="history_picked">Exclude middle-clicked videos</span></label>
+              <label><span data-i18n="history_ttl">TTL (hours)</span> <input id="history-ttl" type="number" min="1" max="720" data-draft="true" /></label>
+              <label><span data-i18n="history_max_imp">Max impressions</span> <input id="history-max-imp" type="number" min="1" max="20" data-draft="true" /></label>
+              <label><input id="backfill-enabled" type="checkbox" data-draft="true" /> <span data-i18n="backfill_enabled">Enable auto-backfill</span></label>
+              <label><span data-i18n="backfill_min">Min kept cards</span> <input id="backfill-min" type="number" min="1" max="80" data-draft="true" /></label>
+              <label><span data-i18n="backfill_max">Max backfill pages</span> <input id="backfill-max" type="number" min="0" max="20" data-draft="true" /></label>
+            </div>
+          </section>
+
+          <section class="card">
+            <h2 data-i18n="rules_thresholds_title">Types &amp; Thresholds</h2>
+            <div class="toggle-grid">
+              <label><input id="rule-shorts" type="checkbox" data-draft="true" /> <span data-i18n="hide_shorts">Hide Shorts</span></label>
+              <label><input id="rule-ads" type="checkbox" data-draft="true" /> <span data-i18n="hide_ads">Hide Ads</span></label>
+              <label><input id="rule-mix" type="checkbox" data-draft="true" /> <span data-i18n="hide_mix">Hide Mixes</span></label>
+              <label><input id="rule-live" type="checkbox" data-draft="true" /> <span data-i18n="hide_live">Hide Live</span></label>
+              <label><input id="rule-members" type="checkbox" data-draft="true" /> <span data-i18n="hide_members">Members-Only</span></label>
+            </div>
+            <div class="field-grid row-spaced">
+              <label><span data-i18n="max_watched">Max watched (%)</span> <input id="rule-max-watched" type="number" min="0" max="100" data-draft="true" /></label>
+              <label><span data-i18n="min_views">Min views</span> <input id="rule-min-views" type="number" min="0" data-i18n-placeholder="min_views_ph" placeholder="e.g. 10000, blank = any" data-draft="true" /></label>
+              <label><span data-i18n="min_dur">Min duration (sec)</span> <input id="rule-min-dur" type="number" min="0" data-i18n-placeholder="unlimited_ph" placeholder="Any" data-draft="true" /></label>
+              <label><span data-i18n="max_dur">Max duration (sec)</span> <input id="rule-max-dur" type="number" min="0" data-i18n-placeholder="unlimited_ph" placeholder="Any" data-draft="true" /></label>
+              <label><span data-i18n="max_age">Max publish age</span>
+                <div class="row">
+                  <input id="rule-max-age" type="number" min="0" data-i18n-placeholder="unlimited_ph" placeholder="Any" data-draft="true" style="flex: 1;" />
+                  <select id="rule-max-age-unit" data-draft="true" style="flex: 0 0 auto;">
+                    <option value="1" data-i18n="unit_hour">Hours</option>
+                    <option value="24" data-i18n="unit_day">Days</option>
+                    <option value="168" data-i18n="unit_week">Weeks</option>
+                    <option value="720" data-i18n="unit_month">Months</option>
+                    <option value="8760" data-i18n="unit_year">Years</option>
+                  </select>
+                </div>
+              </label>
+            </div>
+          </section>
+
+          <section class="card">
+            <h2 data-i18n="feedback_title">Negative Feedback (yt.feedback)</h2>
+            <div class="field-grid">
+              <label><input id="fb-enabled" type="checkbox" data-draft="true" /> <span data-i18n="fb_enabled">Enable rate-limited feedback</span></label>
+              <label><input id="fb-block" type="checkbox" data-draft="true" /> <span data-i18n="fb_block">Send on channel match</span></label>
+              <label><input id="fb-rules" type="checkbox" data-draft="true" /> <span data-i18n="fb_rules">Send on content rule match</span></label>
+            </div>
+          </section>
+        </div>
+
+        <!-- Tab 2: Table-based Keyword / Regex Rules -->
+        <div id="tab-filters" class="tab-panel container" hidden>
+          <section class="card">
+            <div class="header">
+              <h2 id="rule-list-heading">Filter Rules (<span id="rule-count">0</span>)</h2>
+            </div>
+
+            <div class="row row-spaced">
+              <select id="add-rule-mode" style="flex: 0 0 auto;">
+                <option value="keyword" data-i18n="mode_keyword">Keyword</option>
+                <option value="regex" data-i18n="mode_regex">Regex</option>
+              </select>
+              <select id="add-rule-target" style="flex: 0 0 auto;">
+                <option value="any" data-i18n="target_any">Any</option>
+                <option value="title" data-i18n="target_title">Title</option>
+                <option value="channel" data-i18n="target_channel">Channel</option>
+              </select>
+              <input id="add-rule-value" type="text" data-i18n-placeholder="add_rule_ph" placeholder="Enter keyword or Regex" style="flex: 1;" />
+              <button id="add-rule-btn" type="button" class="btn primary" data-i18n="btn_apply">Apply</button>
+              <button id="regex-helper-btn" type="button" class="btn" data-i18n="btn_regex_calc">Regex Helper</button>
+              <button id="bulk-toggle-btn" type="button" class="btn" data-i18n="btn_bulk">Bulk</button>
+            </div>
+
+            <div id="bulk-box" class="field-stack" hidden>
+              <textarea id="bulk-text" data-i18n-placeholder="bulk_ph" placeholder="One rule per line"></textarea>
+              <div class="row">
+                <button id="bulk-apply-btn" type="button" class="btn primary" data-i18n="btn_bulk_apply">Apply Bulk</button>
+                <button id="bulk-cancel-btn" type="button" class="btn" data-i18n="btn_collapse">Close</button>
+              </div>
+            </div>
+
+            <div class="row row-spaced">
+              <input id="rule-search" type="text" data-i18n-placeholder="search_rules_ph" placeholder="Search rules..." style="flex: 1;" />
+              <select id="rule-kind-filter">
+                <option value="all" data-i18n="filter_all">All Rules</option>
+                <option value="keyword" data-i18n="filter_keyword">Keywords Only</option>
+                <option value="regex" data-i18n="filter_regex">Regex Only</option>
+              </select>
+            </div>
+
+            <div class="rule-table-wrap row-spaced">
+              <table class="rule-table">
+                <thead>
+                  <tr>
+                    <th style="width: 96px;" data-i18n="col_type">Type</th>
+                    <th style="width: 84px;" data-i18n="col_target">Target</th>
+                    <th data-i18n="col_pattern">Pattern</th>
+                    <th style="width: 144px;" data-i18n="col_actions">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="rules-tbody"></tbody>
+              </table>
+            </div>
+            <p id="rules-empty" class="empty-hint" data-i18n="rules_empty" hidden>No rules configured.</p>
+          </section>
+        </div>
+
+        <!-- Tab 3: Debug -->
+        <div id="tab-debug" class="tab-panel container" hidden>
+          <section class="card">
+            <div class="card-head">
+              <span id="debug-stats-heading">Page Filter Stats (<span id="debug-scope">idle</span>)</span>
+              <span id="debug-retention" class="meta" data-i18n="idle">Idle</span>
+            </div>
+            <div class="stats-row">
+              <div class="stat-cell">
+                <div class="stat-label" data-i18n="stat_total">Total</div>
+                <div id="dbg-stat-total" class="stat-val">0</div>
+              </div>
+              <div class="stat-cell">
+                <div class="stat-label" data-i18n="stat_kept">Kept</div>
+                <div id="dbg-stat-kept" class="stat-val c-kept">0</div>
+              </div>
+              <div class="stat-cell">
+                <div class="stat-label" data-i18n="stat_dedup">Dedup</div>
+                <div id="dbg-stat-dedup" class="stat-val c-dedup">0</div>
+              </div>
+              <div class="stat-cell">
+                <div class="stat-label" data-i18n="stat_cooldown">Cooled</div>
+                <div id="dbg-stat-cooldown" class="stat-val c-cool">0</div>
+              </div>
+              <div class="stat-cell">
+                <div class="stat-label" data-i18n="stat_excluded">Rules</div>
+                <div id="dbg-stat-excluded" class="stat-val c-excl">0</div>
+              </div>
+              <div class="stat-cell">
+                <div class="stat-label" data-i18n="stat_refill">Refill</div>
+                <div id="dbg-stat-refill" class="stat-val c-refill">0</div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="header">
+              <h2 data-i18n="debug_logs_title">System Logs ([yourYT])</h2>
+              <div class="row">
+                <button id="debug-refresh-btn" type="button" class="btn" data-i18n="btn_refresh">Refresh</button>
+                <button id="debug-clear-btn" type="button" class="btn" data-i18n="btn_clear">Clear</button>
+                <button id="debug-copy-btn" type="button" class="btn" data-i18n="btn_copy_json">Copy JSON</button>
+              </div>
+            </div>
+            <pre id="debug-logs" class="debug-logs row-spaced"></pre>
+          </section>
+
+          <section class="card">
+            <h2 data-i18n="debug_entries_title">Session Intercepted Items (cleared when Firefox closes)</h2>
+            <div id="debug-list" class="debug-list row-spaced"></div>
+            <p id="debug-empty" class="empty-hint" data-i18n="debug_empty" hidden>No intercepted items yet.</p>
+          </section>
+        </div>
+      </div>
+
+      <p id="status-msg" class="status-msg"></p>
+    </main>
+
+    <!-- Regex Calculator Modal -->
+    <div id="regex-modal" class="modal-backdrop" hidden>
+      <div class="modal-card card" role="dialog" aria-modal="true" aria-labelledby="rx-modal-title">
+        <div class="header">
+          <h2 id="rx-modal-title" data-i18n="rx_title">Regex Calculator</h2>
+          <button id="rx-close-btn" type="button" class="btn" data-i18n="btn_close">Close</button>
+        </div>
+
+        <div class="field-stack">
+          <label><span data-i18n="rx_samples_lbl">Text to match (one example per line)</span>
+            <textarea id="rx-samples" data-i18n-placeholder="rx_samples_ph"></textarea>
+          </label>
+
+          <label><span data-i18n="rx_neg_lbl">Text that must NOT match (optional)</span>
+            <textarea id="rx-negatives" data-i18n-placeholder="rx_neg_ph"></textarea>
+          </label>
+
+          <div class="row">
+            <select id="rx-mode" style="flex: 1;">
+              <option value="any_of" data-i18n="rx_mode_any">Match any (A|B)</option>
+              <option value="digits" data-i18n="rx_mode_digits">Wildcard digits (\d+)</option>
+              <option value="affix" data-i18n="rx_mode_affix">Common prefix/suffix (.*)</option>
+              <option value="exact" data-i18n="rx_mode_exact">Exact full match (^...$)</option>
+            </select>
+            <label><input id="rx-anchor-start" type="checkbox" /> <span data-i18n="rx_anchor_start">Start (^)</span></label>
+            <label><input id="rx-anchor-end" type="checkbox" /> <span data-i18n="rx_anchor_end">End ($)</span></label>
+            <label><input id="rx-ignore-case" type="checkbox" checked /> <span data-i18n="rx_ignore_case">Ignore case (i)</span></label>
+          </div>
+
+          <label><span data-i18n="rx_output_lbl">Generated Regex (editable)</span>
+            <input id="rx-output" type="text" class="mono" placeholder="/.../" />
+          </label>
+
+          <div id="rx-preview" class="rx-preview"></div>
+        </div>
+
+        <div class="row row-spaced" style="justify-content: flex-end;">
+          <button id="rx-cancel-btn" type="button" class="btn" data-i18n="btn_cancel">Cancel</button>
+          <button id="rx-ok-btn" type="button" class="btn primary" data-i18n="btn_ok_fill">OK (Fill Input)</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="options.mjs"></script>
+  </body>
+</html>

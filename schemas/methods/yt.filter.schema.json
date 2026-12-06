@@ -1,0 +1,55 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "yt.filter.schema.json",
+  "title": "yt.filter RPC2 method contracts",
+  "definitions": {
+    "evaluateBatch.params": {
+      "type": "object",
+      "required": ["scope", "cards", "history_entries", "profile"],
+      "additionalProperties": false,
+      "properties": {
+        "scope": { "type": "string", "enum": ["home", "watch_next", "search", "subscriptions"] },
+        "cards": {
+          "type": "array",
+          "items": { "$ref": "../video-card.schema.json" }
+        },
+        "history_entries": {
+          "type": "object",
+          "additionalProperties": { "$ref": "yt.history.schema.json#/definitions/historyEntry" }
+        },
+        "profile": { "$ref": "../filter-profile.schema.json" },
+        "raw_nodes_by_id": {
+          "type": "object",
+          "additionalProperties": { "type": "object" }
+        }
+      }
+    },
+    "evaluateBatch.result": {
+      "type": "object",
+      "required": ["kept_video_ids", "excluded_video_ids", "stats"],
+      "additionalProperties": false,
+      "properties": {
+        "kept_video_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "excluded_video_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "stats": {
+          "type": "object",
+          "required": ["total", "kept", "excluded_duplicate", "excluded_history", "excluded_rules"],
+          "additionalProperties": false,
+          "properties": {
+            "total": { "type": "integer", "minimum": 0 },
+            "kept": { "type": "integer", "minimum": 0 },
+            "excluded_duplicate": { "type": "integer", "minimum": 0 },
+            "excluded_history": { "type": "integer", "minimum": 0 },
+            "excluded_rules": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    }
+  }
+}

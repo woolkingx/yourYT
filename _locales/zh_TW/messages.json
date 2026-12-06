@@ -1,0 +1,10 @@
+{
+  "extName": {
+    "message": "yourYT - YouTube 推薦過濾器",
+    "description": "Extension display name"
+  },
+  "extDesc": {
+    "message": "自訂關鍵字、Regex 與頻道條件，自動過濾不想看的 YouTube 推薦影片。",
+    "description": "Extension description"
+  }
+}

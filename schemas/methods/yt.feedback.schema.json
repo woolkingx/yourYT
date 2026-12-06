@@ -1,0 +1,44 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "yt.feedback.schema.json",
+  "title": "yt.feedback RPC2 method contracts",
+  "definitions": {
+    "sendNotInterested.params": {
+      "type": "object",
+      "required": ["video_id"],
+      "additionalProperties": false,
+      "properties": {
+        "video_id": { "type": "string", "minLength": 1 },
+        "feedback_token": { "type": ["string", "null"], "default": null }
+      }
+    },
+    "sendNotInterested.result": {
+      "type": "object",
+      "required": ["video_id", "queued"],
+      "additionalProperties": false,
+      "properties": {
+        "video_id": { "type": "string", "minLength": 1 },
+        "queued": { "type": "boolean" }
+      }
+    },
+    "blockChannel.params": {
+      "type": "object",
+      "required": ["channel_id"],
+      "additionalProperties": false,
+      "properties": {
+        "channel_id": { "type": "string", "minLength": 1 },
+        "channel_name": { "type": ["string", "null"], "default": null },
+        "feedback_token": { "type": ["string", "null"], "default": null }
+      }
+    },
+    "blockChannel.result": {
+      "type": "object",
+      "required": ["channel_id", "blocked"],
+      "additionalProperties": false,
+      "properties": {
+        "channel_id": { "type": "string", "minLength": 1 },
+        "blocked": { "type": "boolean" }
+      }
+    }
+  }
+}

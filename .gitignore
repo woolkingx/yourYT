@@ -1,0 +1,12 @@
+# Recovery / local trash (never commit)
+.trash/
+
+# Build & dependencies
+node_modules/
+build/
+web-ext-artifacts/
+
+# OS & editor
+.DS_Store
+*.swp
+*.swo
