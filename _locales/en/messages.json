@@ -4,7 +4,7 @@
     "description": "Extension display name"
   },
   "extDesc": {
-    "message": "Filter unwanted YouTube recommendations before rendering using keywords, Regex, and channel rules.",
+    "message": "Filter and re-rank YouTube recommendations before rendering using a unified Rule Base and 100-point scoring.",
     "description": "Extension description"
   }
 }

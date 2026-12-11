@@ -35,142 +35,225 @@
       </section>
 
       <div id="state-data" class="container" hidden>
+        <section class="card">
+          <div class="row">
+            <strong data-i18n="profile_mgmt" style="margin-right: 4px;">Profile</strong>
+            <select id="profile-select"></select>
+            <button id="new-profile-btn" type="button" class="btn" data-i18n="new_profile">New Profile</button>
+            <button id="export-btn" type="button" class="btn" data-i18n="export_json">Export JSON</button>
+            <button id="import-btn" type="button" class="btn" data-i18n="import_json">Import JSON</button>
+            <input id="import-file" type="file" accept="application/json" hidden />
+          </div>
+        </section>
+
         <nav class="tabs" role="tablist">
-          <button type="button" class="tab-btn active" data-tab="overview" data-i18n="tab_overview">Rules &amp; Profiles</button>
-          <button type="button" class="tab-btn" data-tab="filters" data-i18n="tab_filters">Keywords &amp; Regex List</button>
+          <button type="button" class="tab-btn active" data-tab="rules" data-i18n="tab_overview">Rule Base</button>
+          <button type="button" class="tab-btn" data-tab="scoring" data-i18n="tab_filters">Base &amp; Environment</button>
           <button type="button" class="tab-btn" data-tab="debug" data-i18n="tab_debug">Debug</button>
         </nav>
 
-        <!-- Tab 1: Profile & Rules -->
-        <div id="tab-overview" class="tab-panel container">
-          <section class="card">
-            <h2 data-i18n="profile_mgmt">Profile Management</h2>
-            <div class="row">
-              <select id="profile-select"></select>
-              <button id="new-profile-btn" type="button" class="btn" data-i18n="new_profile">New Profile</button>
-              <button id="export-btn" type="button" class="btn" data-i18n="export_json">Export JSON</button>
-              <button id="import-btn" type="button" class="btn" data-i18n="import_json">Import JSON</button>
-              <input id="import-file" type="file" accept="application/json" hidden />
-            </div>
-          </section>
-
-          <section class="card">
-            <h2 data-i18n="scopes_title">Scopes</h2>
-            <div class="toggle-grid">
-              <label><input id="scope-home" type="checkbox" data-draft="true" /> <span data-i18n="scope_home">Home</span></label>
-              <label><input id="scope-watch" type="checkbox" data-draft="true" /> <span data-i18n="scope_watch">Watch Next</span></label>
-              <label><input id="scope-search" type="checkbox" data-draft="true" /> <span data-i18n="scope_search">Search</span></label>
-              <label><input id="scope-subs" type="checkbox" data-draft="true" /> <span data-i18n="scope_subs">Subscriptions</span></label>
-            </div>
-          </section>
-
-          <section class="card">
-            <h2 data-i18n="history_scroll_title">History Cooling &amp; Native Scroll Floor</h2>
-            <div class="field-grid">
-              <label><input id="history-enabled" type="checkbox" data-draft="true" /> <span data-i18n="history_enabled">Enable sliding-window cache</span></label>
-              <label><input id="history-picked" type="checkbox" data-draft="true" /> <span data-i18n="history_picked">Exclude middle-clicked videos</span></label>
-              <label><span data-i18n="history_ttl">TTL (hours)</span> <input id="history-ttl" type="number" min="1" max="720" data-draft="true" /></label>
-              <label><span data-i18n="history_max_imp">Max impressions</span> <input id="history-max-imp" type="number" min="1" max="20" data-draft="true" /></label>
-              <label><input id="scroll-floor-enabled" type="checkbox" data-draft="true" /> <span data-i18n="scroll_floor_enabled">Enable native-scroll floor</span></label>
-              <label><span data-i18n="scroll_floor_min">Min visible cards</span> <input id="scroll-floor-min" type="number" min="1" max="60" data-draft="true" /></label>
-              <label><span data-i18n="scroll_floor_max">Max auto-loads</span> <input id="scroll-floor-max" type="number" min="0" max="20" data-draft="true" /></label>
-            </div>
-          </section>
-
-          <section class="card">
-            <h2 data-i18n="rules_thresholds_title">Types &amp; Thresholds</h2>
-            <div class="toggle-grid">
-              <label><input id="rule-shorts" type="checkbox" data-draft="true" /> <span data-i18n="hide_shorts">Hide Shorts</span></label>
-              <label><input id="rule-ads" type="checkbox" data-draft="true" /> <span data-i18n="hide_ads">Hide Ads</span></label>
-              <label><input id="rule-mix" type="checkbox" data-draft="true" /> <span data-i18n="hide_mix">Hide Mixes</span></label>
-              <label><input id="rule-live" type="checkbox" data-draft="true" /> <span data-i18n="hide_live">Hide Live</span></label>
-              <label><input id="rule-members" type="checkbox" data-draft="true" /> <span data-i18n="hide_members">Members-Only</span></label>
-            </div>
-            <div class="field-grid row-spaced">
-              <label><span data-i18n="max_watched">Max watched (%)</span> <input id="rule-max-watched" type="number" min="0" max="100" data-draft="true" /></label>
-              <label><span data-i18n="min_views">Min views</span> <input id="rule-min-views" type="number" min="0" data-i18n-placeholder="min_views_ph" placeholder="e.g. 10000, blank = any" data-draft="true" /></label>
-              <label><span data-i18n="min_dur">Min duration (sec)</span> <input id="rule-min-dur" type="number" min="0" data-i18n-placeholder="unlimited_ph" placeholder="Any" data-draft="true" /></label>
-              <label><span data-i18n="max_dur">Max duration (sec)</span> <input id="rule-max-dur" type="number" min="0" data-i18n-placeholder="unlimited_ph" placeholder="Any" data-draft="true" /></label>
-              <label><span data-i18n="max_age">Max publish age</span>
-                <div class="row">
-                  <input id="rule-max-age" type="number" min="0" data-i18n-placeholder="unlimited_ph" placeholder="Any" data-draft="true" style="flex: 1;" />
-                  <select id="rule-max-age-unit" data-draft="true" style="flex: 0 0 auto;">
-                    <option value="1" data-i18n="unit_hour">Hours</option>
-                    <option value="24" data-i18n="unit_day">Days</option>
-                    <option value="168" data-i18n="unit_week">Weeks</option>
-                    <option value="720" data-i18n="unit_month">Months</option>
-                    <option value="8760" data-i18n="unit_year">Years</option>
-                  </select>
-                </div>
-              </label>
-            </div>
-          </section>
-
-          <section class="card">
-            <h2 data-i18n="feedback_title">Negative Feedback (yt.feedback)</h2>
-            <div class="field-grid">
-              <label><input id="fb-enabled" type="checkbox" data-draft="true" /> <span data-i18n="fb_enabled">Enable rate-limited feedback</span></label>
-              <label><input id="fb-block" type="checkbox" data-draft="true" /> <span data-i18n="fb_block">Send on channel match</span></label>
-              <label><input id="fb-rules" type="checkbox" data-draft="true" /> <span data-i18n="fb_rules">Send on content rule match</span></label>
-            </div>
-          </section>
-        </div>
-
-        <!-- Tab 2: Table-based Keyword / Regex Rules -->
-        <div id="tab-filters" class="tab-panel container" hidden>
+        <!-- Tab 1: Unified Rule Base — visually split into Default Dynamic block + Custom block -->
+        <div id="tab-rules" class="tab-panel container">
+          <!-- Block 1: Default Dynamic Rules -->
           <section class="card">
             <div class="header">
-              <h2 id="rule-list-heading">Filter Rules (<span id="rule-count">0</span>)</h2>
-            </div>
-
-            <div class="row row-spaced">
-              <select id="add-rule-mode" style="flex: 0 0 auto;">
-                <option value="keyword" data-i18n="mode_keyword">Keyword</option>
-                <option value="regex" data-i18n="mode_regex">Regex</option>
-              </select>
-              <select id="add-rule-target" style="flex: 0 0 auto;">
-                <option value="any" data-i18n="target_any">Any</option>
-                <option value="title" data-i18n="target_title">Title</option>
-                <option value="channel" data-i18n="target_channel">Channel</option>
-              </select>
-              <input id="add-rule-value" type="text" data-i18n-placeholder="add_rule_ph" placeholder="Enter keyword or Regex" style="flex: 1;" />
-              <button id="add-rule-btn" type="button" class="btn primary" data-i18n="btn_apply">Apply</button>
-              <button id="regex-helper-btn" type="button" class="btn" data-i18n="btn_regex_calc">Regex Helper</button>
-              <button id="bulk-toggle-btn" type="button" class="btn" data-i18n="btn_bulk">Bulk</button>
-            </div>
-
-            <div id="bulk-box" class="field-stack" hidden>
-              <textarea id="bulk-text" data-i18n-placeholder="bulk_ph" placeholder="One rule per line"></textarea>
               <div class="row">
-                <button id="bulk-apply-btn" type="button" class="btn primary" data-i18n="btn_bulk_apply">Apply Bulk</button>
-                <button id="bulk-cancel-btn" type="button" class="btn" data-i18n="btn_collapse">Close</button>
+                <h2 id="default-rules-heading">Default Dynamic Rules (0)</h2>
+                <span id="rule-conflict-badge" class="badge warn-badge" hidden></span>
               </div>
-            </div>
-
-            <div class="row row-spaced">
-              <input id="rule-search" type="text" data-i18n-placeholder="search_rules_ph" placeholder="Search rules..." style="flex: 1;" />
-              <select id="rule-kind-filter">
-                <option value="all" data-i18n="filter_all">All Rules</option>
-                <option value="keyword" data-i18n="filter_keyword">Keywords Only</option>
-                <option value="regex" data-i18n="filter_regex">Regex Only</option>
-              </select>
+              <button id="reset-defaults-btn" type="button" class="btn" data-i18n="btn_reset_defaults">Reset Defaults</button>
             </div>
 
             <div class="rule-table-wrap row-spaced">
               <table class="rule-table">
                 <thead>
                   <tr>
-                    <th style="width: 96px;" data-i18n="col_type">Type</th>
-                    <th style="width: 84px;" data-i18n="col_target">Target</th>
-                    <th data-i18n="col_pattern">Pattern</th>
-                    <th style="width: 144px;" data-i18n="col_actions">Actions</th>
+                    <th style="width: 54px;" data-i18n="col_switch">On</th>
+                    <th style="width: 158px;" data-i18n="col_field">Field</th>
+                    <th style="width: 122px;" data-i18n="col_op">Logic</th>
+                    <th data-i18n="col_value">Value</th>
+                    <th style="width: 132px;" data-i18n="col_action">Action</th>
+                    <th style="width: 86px;" data-i18n="col_weight">Weight %</th>
+                    <th style="width: 184px;" data-i18n="col_ctrl">Control</th>
                   </tr>
                 </thead>
-                <tbody id="rules-tbody"></tbody>
+                <tbody id="default-rules-tbody"></tbody>
               </table>
             </div>
-            <p id="rules-empty" class="empty-hint" data-i18n="rules_empty" hidden>No rules configured.</p>
+            <p id="default-rules-note" class="rule-note" hidden></p>
           </section>
+
+          <!-- Block 2: Custom Rules (Row 1 = inline Add Rule, 1:1 column aligned) -->
+          <section class="card">
+            <div class="header">
+              <h2 id="custom-rules-heading">Custom Rules (0)</h2>
+              <div class="row">
+                <input id="rule-search" type="text" data-i18n-placeholder="search_rules_ph" placeholder="Search rules..." style="width: 220px;" />
+                <select id="rule-action-filter">
+                  <option value="all" data-i18n="filter_action_all">All Actions</option>
+                  <option value="drop" data-i18n="act_drop">Drop</option>
+                  <option value="pin" data-i18n="act_pin">Pin</option>
+                  <option value="boost" data-i18n="act_boost">Boost</option>
+                  <option value="demote" data-i18n="act_demote">Demote</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="rule-table-wrap row-spaced">
+              <table class="rule-table">
+                <thead>
+                  <tr>
+                    <th style="width: 54px;" data-i18n="col_switch">On</th>
+                    <th style="width: 158px;" data-i18n="col_field">Field</th>
+                    <th style="width: 122px;" data-i18n="col_op">Logic</th>
+                    <th data-i18n="col_value">Value</th>
+                    <th style="width: 132px;" data-i18n="col_action">Action</th>
+                    <th style="width: 86px;" data-i18n="col_weight">Weight %</th>
+                    <th style="width: 184px;" data-i18n="col_ctrl">Control</th>
+                  </tr>
+                  <tr class="add-rule-row">
+                    <td><span class="badge add-badge">+</span></td>
+                    <td><select id="add-field"></select></td>
+                    <td><select id="add-op"></select></td>
+                    <td><div id="add-value-wrap"></div></td>
+                    <td><select id="add-action"></select></td>
+                    <td>
+                      <div class="weight-cell">
+                        <input id="add-weight" type="number" min="10" max="300" step="1" value="100" />
+                        <span class="weight-unit">%</span>
+                      </div>
+                    </td>
+                    <td><button id="add-rule-btn" type="button" class="btn primary" style="width: 100%;" data-i18n="btn_add_rule">Add Rule</button></td>
+                  </tr>
+                </thead>
+                <tbody id="custom-rules-tbody"></tbody>
+              </table>
+            </div>
+            <p id="custom-rules-empty" class="empty-hint" data-i18n="custom_rules_empty" hidden>No custom rules yet. Add one in the first row above.</p>
+            <p id="custom-rules-note" class="rule-note" data-i18n="rule_note_hint">Note: Separate multiple text terms with | (no regex needed); 100% is neutral (Boost 101–300%, Demote 10–99%).</p>
+          </section>
+        </div>
+
+        <!-- Tab 2: 100-Point Scoring Weights, Scopes & System Table Lists -->
+        <div id="tab-scoring" class="tab-panel container" hidden>
+          <section class="card">
+            <div class="header">
+              <h2 data-i18n="ranking_title">100-Point Re-ranking Engine (100 pts = 100%)</h2>
+              <label class="switch-inline">
+                <input id="rank-enabled" type="checkbox" class="switch" data-sys="true" />
+                <span data-i18n="ranking_enabled">Enable 100-point weighted re-ranking</span>
+              </label>
+            </div>
+
+            <table class="setting-table row-spaced">
+              <thead>
+                <tr>
+                  <th data-i18n="scopes_title">Scopes</th>
+                  <th style="width: 110px;" data-i18n="tab_overview">Rule Base</th>
+                  <th style="width: 110px;" data-i18n="ranking_scopes">Re-ranking</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-i18n="scope_home">Home</td>
+                  <td><input id="scope-home" type="checkbox" class="switch" data-sys="true" /></td>
+                  <td><input id="rscope-home" type="checkbox" class="switch" data-sys="true" /></td>
+                </tr>
+                <tr>
+                  <td data-i18n="scope_watch">Watch Next</td>
+                  <td><input id="scope-watch" type="checkbox" class="switch" data-sys="true" /></td>
+                  <td><input id="rscope-watch" type="checkbox" class="switch" data-sys="true" /></td>
+                </tr>
+                <tr>
+                  <td data-i18n="scope_search">Search</td>
+                  <td><input id="scope-search" type="checkbox" class="switch" data-sys="true" /></td>
+                  <td><input id="rscope-search" type="checkbox" class="switch" data-sys="true" /></td>
+                </tr>
+                <tr>
+                  <td data-i18n="scope_subs">Subscriptions</td>
+                  <td><input id="scope-subs" type="checkbox" class="switch" data-sys="true" /></td>
+                  <td><input id="rscope-subs" type="checkbox" class="switch" data-sys="true" /></td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+
+          <section class="card">
+            <div class="header">
+              <h2 data-i18n="weights_title">6-Feature Base Weights (100%)</h2>
+              <div class="row">
+                <span id="weights-total-badge" class="badge">100%</span>
+                <button id="normalize-weights-btn" type="button" class="btn" data-i18n="btn_normalize_100">Normalize to 100%</button>
+              </div>
+            </div>
+            <table class="setting-table row-spaced">
+              <tbody>
+                <tr>
+                  <td data-i18n="w_views">Views</td>
+                  <td style="width: 120px;"><div class="weight-cell"><input id="w-views" type="number" min="0" max="100" step="1" data-sys="true" /><span class="weight-unit">%</span></div></td>
+                  <td data-i18n="param_half_life">Recency half-life (hours)</td>
+                  <td style="width: 110px;"><input id="p-half-life" type="number" min="1" max="720" step="1" data-sys="true" /></td>
+                </tr>
+                <tr>
+                  <td data-i18n="w_velocity">Age-Adjusted Velocity</td>
+                  <td><div class="weight-cell"><input id="w-velocity" type="number" min="0" max="100" step="1" data-sys="true" /><span class="weight-unit">%</span></div></td>
+                  <td data-i18n="param_mmr">MMR relevance share (%)</td>
+                  <td><div class="weight-cell"><input id="p-mmr" type="number" min="0" max="100" step="1" data-sys="true" /><span class="weight-unit">%</span></div></td>
+                </tr>
+                <tr>
+                  <td data-i18n="w_engagement">Engagement</td>
+                  <td><div class="weight-cell"><input id="w-engagement" type="number" min="0" max="100" step="1" data-sys="true" /><span class="weight-unit">%</span></div></td>
+                  <td data-i18n="param_max_ch">Max consecutive channel</td>
+                  <td><input id="p-max-ch" type="number" min="1" max="10" step="1" data-sys="true" /></td>
+                </tr>
+                <tr>
+                  <td data-i18n="w_recency">Recency Half-Life</td>
+                  <td><div class="weight-cell"><input id="w-recency" type="number" min="0" max="100" step="1" data-sys="true" /><span class="weight-unit">%</span></div></td>
+                  <td data-i18n="param_dur_min">Sweet-spot min (sec)</td>
+                  <td><input id="p-dur-min" type="number" min="0" max="14400" step="30" data-sys="true" /></td>
+                </tr>
+                <tr>
+                  <td data-i18n="w_duration">Duration Sweet Spot</td>
+                  <td><div class="weight-cell"><input id="w-duration" type="number" min="0" max="100" step="1" data-sys="true" /><span class="weight-unit">%</span></div></td>
+                  <td data-i18n="param_dur_max">Sweet-spot max (sec)</td>
+                  <td><input id="p-dur-max" type="number" min="60" max="28800" step="60" data-sys="true" /></td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+
+          <section class="card">
+            <h2 data-i18n="history_scroll_title">History Cooling &amp; Native Scroll Floor</h2>
+            <table class="setting-table row-spaced">
+              <tbody>
+                <tr>
+                  <td data-i18n="history_enabled">Enable sliding-window cache</td>
+                  <td style="width: 110px;"><input id="history-enabled" type="checkbox" class="switch" data-sys="true" /></td>
+                  <td data-i18n="history_ttl">TTL (hours)</td>
+                  <td style="width: 110px;"><input id="history-ttl" type="number" min="1" max="720" data-sys="true" /></td>
+                </tr>
+                <tr>
+                  <td data-i18n="scroll_floor_enabled">Enable native-scroll floor</td>
+                  <td><input id="scroll-floor-enabled" type="checkbox" class="switch" data-sys="true" /></td>
+                  <td data-i18n="scroll_floor_min">Min visible cards</td>
+                  <td><input id="scroll-floor-min" type="number" min="1" max="60" data-sys="true" /></td>
+                </tr>
+                <tr>
+                  <td data-i18n="fb_enabled">Enable rate-limited feedback</td>
+                  <td><input id="fb-enabled" type="checkbox" class="switch" data-sys="true" /></td>
+                  <td data-i18n="scroll_floor_max">Max auto-loads</td>
+                  <td><input id="scroll-floor-max" type="number" min="0" max="20" data-sys="true" /></td>
+                </tr>
+                <tr>
+                  <td data-i18n="fb_block">Send on channel match</td>
+                  <td><input id="fb-block" type="checkbox" class="switch" data-sys="true" /></td>
+                  <td data-i18n="fb_rules">Send on content rule match</td>
+                  <td><input id="fb-rules" type="checkbox" class="switch" data-sys="true" /></td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+          <p id="scoring-note" class="rule-note is-warn" hidden></p>
         </div>
 
         <!-- Tab 3: Debug -->
@@ -202,7 +285,7 @@
                 <div id="dbg-stat-excluded" class="stat-val c-excl">0</div>
               </div>
               <div class="stat-cell">
-                <div class="stat-label" data-i18n="stat_refill">Refill</div>
+                <div class="stat-label" data-i18n="stat_refill">Batches</div>
                 <div id="dbg-stat-refill" class="stat-val c-refill">0</div>
               </div>
             </div>
@@ -222,7 +305,21 @@
 
           <section class="card">
             <h2 data-i18n="debug_entries_title">Session Intercepted Items (cleared when Firefox closes)</h2>
-            <div id="debug-list" class="debug-list row-spaced"></div>
+            <div id="debug-table-wrap" class="rule-table-wrap row-spaced" hidden>
+              <table class="rule-table debug-table">
+                <thead>
+                  <tr>
+                    <th style="width: 74px;" data-i18n="col_dbg_rank">Rank</th>
+                    <th style="width: 114px;" data-i18n="col_dbg_id">Video ID</th>
+                    <th data-i18n="col_dbg_title">Title</th>
+                    <th style="width: 76px;" data-i18n="col_action">Action</th>
+                    <th style="width: 108px; text-align: right;" data-i18n="col_dbg_weight_score">Weight / Score</th>
+                    <th style="width: 248px;" data-i18n="col_dbg_rules">Matched Rules</th>
+                  </tr>
+                </thead>
+                <tbody id="debug-list"></tbody>
+              </table>
+            </div>
             <p id="debug-empty" class="empty-hint" data-i18n="debug_empty" hidden>No intercepted items yet.</p>
           </section>
         </div>
@@ -231,47 +328,10 @@
       <p id="status-msg" class="status-msg"></p>
     </main>
 
-    <!-- Regex Calculator Modal -->
-    <div id="regex-modal" class="modal-backdrop" hidden>
-      <div class="modal-card card" role="dialog" aria-modal="true" aria-labelledby="rx-modal-title">
-        <div class="header">
-          <h2 id="rx-modal-title" data-i18n="rx_title">Regex Calculator</h2>
-          <button id="rx-close-btn" type="button" class="btn" data-i18n="btn_close">Close</button>
-        </div>
-
-        <div class="field-stack">
-          <label><span data-i18n="rx_samples_lbl">Text to match (one example per line)</span>
-            <textarea id="rx-samples" data-i18n-placeholder="rx_samples_ph"></textarea>
-          </label>
-
-          <label><span data-i18n="rx_neg_lbl">Text that must NOT match (optional)</span>
-            <textarea id="rx-negatives" data-i18n-placeholder="rx_neg_ph"></textarea>
-          </label>
-
-          <div class="row">
-            <select id="rx-mode" style="flex: 1;">
-              <option value="any_of" data-i18n="rx_mode_any">Match any (A|B)</option>
-              <option value="digits" data-i18n="rx_mode_digits">Wildcard digits (\d+)</option>
-              <option value="affix" data-i18n="rx_mode_affix">Common prefix/suffix (.*)</option>
-              <option value="exact" data-i18n="rx_mode_exact">Exact full match (^...$)</option>
-            </select>
-            <label><input id="rx-anchor-start" type="checkbox" /> <span data-i18n="rx_anchor_start">Start (^)</span></label>
-            <label><input id="rx-anchor-end" type="checkbox" /> <span data-i18n="rx_anchor_end">End ($)</span></label>
-            <label><input id="rx-ignore-case" type="checkbox" checked /> <span data-i18n="rx_ignore_case">Ignore case (i)</span></label>
-          </div>
-
-          <label><span data-i18n="rx_output_lbl">Generated Regex (editable)</span>
-            <input id="rx-output" type="text" class="mono" placeholder="/.../" />
-          </label>
-
-          <div id="rx-preview" class="rx-preview"></div>
-        </div>
-
-        <div class="row row-spaced" style="justify-content: flex-end;">
-          <button id="rx-cancel-btn" type="button" class="btn" data-i18n="btn_cancel">Cancel</button>
-          <button id="rx-ok-btn" type="button" class="btn primary" data-i18n="btn_ok_fill">OK (Fill Input)</button>
-        </div>
-      </div>
+    <!-- Floating validation / conflict notice popup -->
+    <div id="toast-notice" class="toast-notice" role="alert" aria-live="assertive" hidden>
+      <span id="toast-text"></span>
+      <button id="toast-close-btn" type="button" class="toast-close" aria-label="Close">×</button>
     </div>
 
     <script type="module" src="options.mjs"></script>

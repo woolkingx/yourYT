@@ -1,6 +1,6 @@
 /**
  * Zero-dependency JSON Schema Draft-07 validator and default applier.
- * Environment-agnostic: runs identically in Firefox 140/153 MV3 and Node.js.
+ * Environment-agnostic: runs identically in Firefox 115+ MV2 and Node.js.
  */
 
 /**

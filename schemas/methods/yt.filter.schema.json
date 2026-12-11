@@ -3,6 +3,48 @@
   "$id": "yt.filter.schema.json",
   "title": "yt.filter RPC2 method contracts",
   "definitions": {
+    "spamAudit": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "risk": { "type": "number", "minimum": 0, "maximum": 100 },
+        "title_bait": { "type": "number", "minimum": 0, "maximum": 100 },
+        "tag_stuffing": { "type": "number", "minimum": 0, "maximum": 100 },
+        "comment_skew": { "type": "number", "minimum": 0, "maximum": 100 },
+        "cluster_size": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "rerankedEntry": {
+      "type": "object",
+      "required": ["original_index", "video_id", "original_rank", "new_rank", "rank_delta", "base_score", "rule_weight", "final_score"],
+      "additionalProperties": false,
+      "properties": {
+        "original_index": { "type": "integer", "minimum": 0 },
+        "video_id": { "type": "string", "minLength": 1 },
+        "original_rank": { "type": "integer", "minimum": 1 },
+        "new_rank": { "type": "integer", "minimum": 1 },
+        "rank_delta": { "type": "integer" },
+        "tier": { "type": "string", "enum": ["pin", "high", "mid", "low"] },
+        "pinned": { "type": "boolean" },
+        "base_score": { "type": "number", "minimum": 0, "maximum": 100 },
+        "rule_weight": { "type": "number", "minimum": 10, "maximum": 300 },
+        "mmr_penalty": { "type": "number", "minimum": 0, "maximum": 100 },
+        "final_score": { "type": "number", "minimum": 0 },
+        "matched_rules": { "type": "array", "items": { "type": "string" } },
+        "spam_audit": { "$ref": "#/definitions/spamAudit" }
+      }
+    },
+    "droppedEntry": {
+      "type": "object",
+      "required": ["original_index", "video_id", "reason"],
+      "additionalProperties": false,
+      "properties": {
+        "original_index": { "type": "integer", "minimum": 0 },
+        "video_id": { "type": "string", "minLength": 1 },
+        "dropped_by_rule_id": { "type": ["string", "null"] },
+        "reason": { "type": "string" }
+      }
+    },
     "evaluateBatch.params": {
       "type": "object",
       "required": ["scope", "cards", "history_entries", "profile"],
@@ -45,6 +87,29 @@
           "type": "array",
           "items": { "type": "integer", "minimum": 0 }
         },
+        "ranked_indices": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 0 }
+        },
+        "reranked": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/rerankedEntry" }
+        },
+        "dropped": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/droppedEntry" }
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ranking_applied": { "type": "boolean" },
+            "pinned": { "type": "integer", "minimum": 0 },
+            "top5_avg_risk": { "type": "number", "minimum": 0, "maximum": 100 },
+            "top10_tag_entropy": { "type": "number", "minimum": 0 },
+            "elapsed_ms": { "type": "number", "minimum": 0 }
+          }
+        },
         "outcomes": {
           "type": "array",
           "items": {
@@ -53,7 +118,13 @@
             "additionalProperties": false,
             "properties": {
               "status": { "type": "string", "enum": ["kept", "duplicate", "history", "rules"] },
-              "reason": { "type": "string" }
+              "reason": { "type": "string" },
+              "score": { "type": ["number", "null"] },
+              "rank_delta": { "type": ["integer", "null"] },
+              "spam_risk": { "type": ["number", "null"] },
+              "tier": { "type": ["string", "null"] },
+              "pinned": { "type": "boolean" },
+              "matched_rules": { "type": "array", "items": { "type": "string" } }
             }
           }
         },

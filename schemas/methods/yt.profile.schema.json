@@ -3,6 +3,14 @@
   "$id": "yt.profile.schema.json",
   "title": "yt.profile RPC2 method contracts",
   "definitions": {
+    "profileInput": {
+      "type": "object",
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 }
+      }
+    },
     "list.params": {
       "type": "object",
       "additionalProperties": false,
@@ -41,7 +49,7 @@
       "required": ["profile"],
       "additionalProperties": false,
       "properties": {
-        "profile": { "$ref": "../filter-profile.schema.json" }
+        "profile": { "$ref": "#/definitions/profileInput" }
       }
     },
     "upsert.result": {
@@ -49,7 +57,7 @@
       "required": ["profile"],
       "additionalProperties": false,
       "properties": {
-        "profile": { "$ref": "../filter-profile.schema.json" }
+        "profile": { "$ref": "#/definitions/profileInput" }
       }
     },
     "exportImport.params": {
@@ -66,7 +74,7 @@
             "active_profile_id": { "type": "string", "minLength": 1 },
             "profiles": {
               "type": "array",
-              "items": { "$ref": "../filter-profile.schema.json" }
+              "items": { "$ref": "#/definitions/profileInput" }
             }
           }
         }

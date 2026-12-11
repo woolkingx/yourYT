@@ -11,7 +11,16 @@
         "video_id": { "type": "string" },
         "title": { "type": "string" },
         "outcome": { "type": "string", "enum": ["kept", "duplicate", "history", "rules"] },
-        "detail": { "type": "string" }
+        "detail": { "type": "string" },
+        "rank": { "type": ["integer", "null"] },
+        "score": { "type": ["number", "null"] },
+        "base_score": { "type": ["number", "null"] },
+        "rule_weight": { "type": ["number", "null"] },
+        "rank_delta": { "type": ["integer", "null"] },
+        "spam_risk": { "type": ["number", "null"] },
+        "tier": { "type": ["string", "null"] },
+        "pinned": { "type": "boolean" },
+        "matched_rules": { "type": "array", "items": { "type": "string" } }
       }
     },
     "getPageSummary.params": {

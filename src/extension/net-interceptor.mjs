@@ -1,5 +1,5 @@
 /**
- * Firefox MV3 network-layer response interceptor using `browser.webRequest.filterResponseData()`.
+ * Firefox MV2 persistent network-layer response interceptor using `browser.webRequest.filterResponseData()`.
  * Filters YouTube `main_frame` HTML (`ytInitialData`) and `/youtubei/v1/{browse,search,next}` JSON
  * before bytes reach the browser parser/renderer, with:
  * - Synchronous Event Page wakeup listener + async hydration barrier in `onstop`
@@ -9,7 +9,7 @@
  * - Safe `StreamFilter` lifecycle (`onerror` `disconnect()`, `notifyTabBatch` after `filter.close()`)
  */
 
-import { emitStrippedJson, extractCardsWithRaw, hasContinuationEnvelope } from '../youtube/yt-adapter.mjs';
+import { emitTransformedJson, extractCardsWithRaw, hasContinuationEnvelope } from '../youtube/yt-adapter.mjs';
 import { extractYtcfgApiContext, patchInitialDataInHtml } from '../youtube/yt-html-patcher.mjs';
 import { createYtFilter, MAX_SEEN_IN_PAGE } from '../domain/yt-filter.mjs';
 
@@ -176,7 +176,7 @@ function looksLikeNonTargetBrowseJson(rawJson, isCont) {
 }
 
 /**
- * Create the Firefox MV3 network-layer filter pipeline controller.
+ * Create the Firefox MV2 network-layer filter pipeline controller.
  *
  * @param {{
  *   ensureReady?: () => Promise<void>,
@@ -496,25 +496,67 @@ export function createNetInterceptor(deps) {
         excluded_rules: (summary.stats?.excluded_rules || 0) + evalRes.stats.excluded_rules,
       };
 
-      const debugEntries = Array.isArray(summary.debug_entries) ? [...summary.debug_entries] : [];
-      for (let i = 0; i < extracted.cards.length; i += 1) {
-        const card = extracted.cards[i];
-        const o = outcomes[i] || { status: 'kept', reason: 'kept' };
+      // Emit batch debug entries in actual final display order (reranked #1..K first, then excluded),
+      // carrying Rule-Table-aligned fields (rank, base_score, rule_weight, matched_rules).
+      const batchDebugEntries = [];
+      const rerankedByIdx = new Map(
+        (Array.isArray(evalRes.reranked) ? evalRes.reranked : []).map((r) => [r.original_index, r]),
+      );
+      const droppedByIdx = new Map(
+        (Array.isArray(evalRes.dropped) ? evalRes.dropped : []).map((d) => [d.original_index, d]),
+      );
+      const keptOrder = Array.isArray(evalRes.ranked_indices) ? evalRes.ranked_indices : [];
+      const seenDebugIdx = new Set();
+      const pushDebugCard = (cardIdx, rankPos = null) => {
+        if (seenDebugIdx.has(cardIdx)) return;
+        seenDebugIdx.add(cardIdx);
+        const card = extracted.cards[cardIdx];
+        if (!card) return;
+        const o = outcomes[cardIdx] || { status: 'kept', reason: 'kept' };
+        const rr = rerankedByIdx.get(cardIdx) || null;
+        const dr = droppedByIdx.get(cardIdx) || null;
         const ageTag =
           typeof card.published_age_hours === 'number' ? `${Math.round(card.published_age_hours)}h` : 'age:?';
+        const riskPart = typeof o.spam_risk === 'number' && o.spam_risk > 0 ? `R:${Math.round(o.spam_risk)}` : '';
+        const matchedRules = Array.isArray(o.matched_rules)
+          ? [...o.matched_rules]
+          : dr?.dropped_by_rule_id
+            ? [dr.dropped_by_rule_id]
+            : [];
         const detail =
-          o.status === 'kept' ? `${card.raw_type || 'video'}(${ageTag})` : o.reason;
+          o.status === 'kept'
+            ? `${card.raw_type || 'video'}(${ageTag})${riskPart ? ` ${riskPart}` : ''}`
+            : `${o.reason}${riskPart ? ` (${riskPart})` : ''}`;
 
-        debugEntries.push({
+        batchDebugEntries.push({
           video_id: card.video_id,
-          title: String(card.title || '').slice(0, 60),
+          title: String(card.title || '').slice(0, 80),
           outcome: o.status,
           detail,
+          rank: o.status === 'kept' && typeof rankPos === 'number' ? rankPos : null,
+          score: o.status === 'kept' && typeof o.score === 'number' ? o.score : null,
+          base_score: o.status === 'kept' && typeof rr?.base_score === 'number' ? rr.base_score : null,
+          rule_weight: o.status === 'kept' && typeof rr?.rule_weight === 'number' ? rr.rule_weight : null,
+          rank_delta: o.status === 'kept' && typeof o.rank_delta === 'number' ? o.rank_delta : null,
+          spam_risk: typeof o.spam_risk === 'number' ? o.spam_risk : null,
+          tier: typeof o.tier === 'string' ? o.tier : null,
+          pinned: Boolean(o.pinned),
+          matched_rules: matchedRules,
         });
+      };
+
+      for (let pos = 0; pos < keptOrder.length; pos += 1) {
+        pushDebugCard(keptOrder[pos], pos + 1);
+      }
+      for (let i = 0; i < extracted.cards.length; i += 1) {
+        pushDebugCard(i, null);
       }
 
+      // Prepend newest batch (preserving #1..K order inside each batch)
+      const prevDebug = Array.isArray(summary.debug_entries) ? summary.debug_entries : [];
+      const debugEntries = [...batchDebugEntries, ...prevDebug];
       const trimmedDebug =
-        debugEntries.length > MAX_DEBUG_ENTRIES_PER_TAB ? debugEntries.slice(-MAX_DEBUG_ENTRIES_PER_TAB) : debugEntries;
+        debugEntries.length > MAX_DEBUG_ENTRIES_PER_TAB ? debugEntries.slice(0, MAX_DEBUG_ENTRIES_PER_TAB) : debugEntries;
       const batchesProcessed = (summary.batches_processed || 0) + 1;
 
       deps.setTabSummary(tabId, {
@@ -528,8 +570,11 @@ export function createNetInterceptor(deps) {
       notifyRuntimePersist();
     }
 
+    const rankMeta = evalRes.meta?.ranking_applied
+      ? `, reranked=${evalRes.ranked_indices?.length ?? 0}, pin=${evalRes.meta.pinned}, ms=${evalRes.meta.elapsed_ms}`
+      : '';
     deps.log.info(
-      `Net ${scope}${isContinuation ? ' (scroll)' : ' (init)'} [${effectiveLocale}]: total=${evalRes.stats.total}, kept=${evalRes.stats.kept}, excluded=${evalRes.excluded_indices?.length ?? evalRes.excluded_video_ids.length}${ephemeral ? ' (ephemeral)' : ''}`,
+      `Net ${scope}${isContinuation ? ' (scroll)' : ' (init)'} [${effectiveLocale}]: total=${evalRes.stats.total}, kept=${evalRes.stats.kept}, excluded=${evalRes.excluded_indices?.length ?? evalRes.excluded_video_ids.length}${rankMeta}${ephemeral ? ' (ephemeral)' : ''}`,
     );
 
     const notifyPayload =
@@ -548,21 +593,32 @@ export function createNetInterceptor(deps) {
     const hasExclusions = Array.isArray(evalRes.excluded_indices)
       ? evalRes.excluded_indices.length > 0
       : evalRes.excluded_video_ids.length > 0;
-    if (!hasExclusions) {
+    const rankedIndices = evalRes.meta?.ranking_applied && Array.isArray(evalRes.ranked_indices) ? evalRes.ranked_indices : null;
+    let hasReorder = false;
+    if (rankedIndices && rankedIndices.length > 1) {
+      for (let r = 1; r < rankedIndices.length; r += 1) {
+        if (rankedIndices[r] < rankedIndices[r - 1]) {
+          hasReorder = true;
+          break;
+        }
+      }
+    }
+    if (!hasExclusions && !hasReorder) {
       return { strippedJson: null, notifyPayload };
     }
 
-    const stripped = emitStrippedJson(
+    const transformed = emitTransformedJson(
       rawJson,
       extracted.ast,
       evalRes.excluded_video_ids,
       evalRes.excluded_indices || null,
+      rankedIndices,
     );
-    return { strippedJson: stripped.raw_json, notifyPayload };
+    return { strippedJson: transformed.raw_json, notifyPayload };
   }
 
   /**
-   * Register the `browser.webRequest.onBeforeRequest` listener in Firefox MV3 Background.
+   * Register the `browser.webRequest.onBeforeRequest` listener in Firefox Background.
    */
   function installWebRequestListener() {
     if (!browser.webRequest?.filterResponseData) {

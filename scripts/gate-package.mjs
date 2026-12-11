@@ -19,13 +19,20 @@ const zipPath = zipFiles.length > 0 ? zipFiles[0].path : '';
 const errors = [];
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
 
-if (manifest.manifest_version !== 3) {
-  errors.push(`manifest_version must be 3, got ${manifest.manifest_version}`);
+if (manifest.manifest_version !== 2) {
+  errors.push(`manifest_version must be 2, got ${manifest.manifest_version}`);
+}
+if (manifest.host_permissions) {
+  errors.push('MV2 manifest must place host patterns in permissions, not host_permissions');
+}
+if (manifest.action) {
+  errors.push('MV2 manifest must use browser_action, not action');
 }
 
 const requiredFiles = [
   ...(manifest.background?.scripts || []),
-  manifest.action?.default_popup,
+  manifest.background?.page,
+  manifest.browser_action?.default_popup,
   manifest.options_ui?.page,
   ...(manifest.default_locale ? [`_locales/${manifest.default_locale}/messages.json`] : []),
   ...(manifest.content_scripts || []).flatMap((cs) => cs.js || []),
@@ -54,13 +61,15 @@ if (!zipPath || !existsSync(zipPath)) {
       errors.push(`Archive missing manifest-referenced file: ${rel}`);
     }
   }
-  for (const war of manifest.web_accessible_resources || []) {
-    for (const pat of war.resources || []) {
-      const re = new RegExp(`^${pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]+')}$`);
-      const matched = listing.some((entry) => re.test(entry));
-      if (!matched) {
-        errors.push(`web_accessible_resources pattern "${pat}" matched 0 files in archive`);
-      }
+  for (const pat of manifest.web_accessible_resources || []) {
+    if (typeof pat !== 'string') {
+      errors.push('MV2 web_accessible_resources entries must be flat path strings');
+      continue;
+    }
+    const re = new RegExp(`^${pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]+')}$`);
+    const matched = listing.some((entry) => re.test(entry));
+    if (!matched) {
+      errors.push(`web_accessible_resources pattern "${pat}" matched 0 files in archive`);
     }
   }
 }

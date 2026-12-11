@@ -779,43 +779,148 @@ function pathKey(path) {
 }
 
 /**
- * Emit a stripped clone of `rawJson` using exact AST node coordinates.
- * Processes removals in a dynamic depth-descending loop (deepest -> shallowest),
- * bubbling newly emptied nested shelves up into shallower parent buckets so
- * parent array splicing NEVER shifts child indices.
- * Unconditionally preserves every `ContinuationNode`.
+ * Determine the top-level wrapper key of an array slot item (e.g. `richItemRenderer`,
+ * `videoRenderer`, `lockupViewModel`) so slot-preserving reordering only permutes
+ * structurally compatible container items.
+ * @param {unknown} item
+ * @returns {string}
+ */
+function getSlotWrapperKind(item) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) return 'unknown';
+  const keys = Object.keys(/** @type {Record<string, unknown>} */ (item));
+  const preferred = keys.find((k) => k.endsWith('Renderer') || k.endsWith('ViewModel'));
+  return preferred || (keys.length > 0 ? keys[0] : 'unknown');
+}
+
+/**
+ * Determine the reorder group key for a card's `arrayPath`.
+ * Cards inside `richGridRowRenderer.contents` share their parent grid's group so
+ * reordering can move cards smoothly across grid rows while preserving per-row structure.
+ * @param {Array<string | number>} arrayPath
+ * @returns {string}
+ */
+function getReorderGroupKey(arrayPath) {
+  const len = arrayPath.length;
+  if (
+    len >= 3 &&
+    arrayPath[len - 1] === 'contents' &&
+    arrayPath[len - 2] === 'richGridRowRenderer' &&
+    typeof arrayPath[len - 3] === 'number'
+  ) {
+    return `grid_rows:${JSON.stringify(arrayPath.slice(0, len - 3))}`;
+  }
+  return `array:${JSON.stringify(arrayPath)}`;
+}
+
+/**
+ * Emit a transformed (stripped + slot-preserving reordered) clone of `rawJson` using exact
+ * AST node coordinates.
+ *
+ * Phase 1 (Reorder before splice): Groups surviving `CardNode` slots by `(containerGroup, wrapperKind)`
+ * and permutes ONLY surviving card slots in-place according to `rankedIndices`, leaving dropped
+ * indices, non-card sections (`richSectionRenderer`), and `ContinuationNode`s untouched.
+ * Phase 2 (Bottom-up strip): Processes removals in a dynamic depth-descending loop (deepest ->
+ * shallowest), bubbling newly emptied nested shelves up without array index shifting.
  *
  * @param {Record<string, any>} rawJson
  * @param {ReturnType<typeof parseFeedDocument>} ast
  * @param {string[]} excludeVideoIds
  * @param {number[] | null} [excludeIndices]
- * @returns {{ raw_json: Record<string, any>, removed_count: number }}
+ * @param {number[] | null} [rankedIndices]
+ * @returns {{ raw_json: Record<string, any>, removed_count: number, reordered_count: number }}
  */
-export function emitStrippedJson(rawJson, ast, excludeVideoIds, excludeIndices = null) {
+export function emitTransformedJson(
+  rawJson,
+  ast,
+  excludeVideoIds,
+  excludeIndices = null,
+  rankedIndices = null,
+) {
   const hasIndexList = Array.isArray(excludeIndices);
   const excludeSet = hasIndexList ? null : new Set(excludeVideoIds);
   const cloned = structuredClone(rawJson);
 
+  /** @type {Set<number>} */
+  const excludedCardIdxSet = new Set();
   /** @type {Array<(typeof ast.cards)[number]>} */
   const targets = [];
   if (hasIndexList) {
-    const seenIdx = new Set();
     for (const idx of excludeIndices) {
-      if (typeof idx === 'number' && idx >= 0 && idx < ast.cards.length && !seenIdx.has(idx)) {
-        seenIdx.add(idx);
+      if (typeof idx === 'number' && idx >= 0 && idx < ast.cards.length && !excludedCardIdxSet.has(idx)) {
+        excludedCardIdxSet.add(idx);
         targets.push(ast.cards[idx]);
       }
     }
   } else if (excludeSet && excludeSet.size > 0) {
-    for (const node of ast.cards) {
+    for (let i = 0; i < ast.cards.length; i += 1) {
+      const node = ast.cards[i];
       if (excludeSet.has(node.card.video_id)) {
+        excludedCardIdxSet.add(i);
         targets.push(node);
       }
     }
   }
 
+  // Phase 1: Slot-preserving in-place reorder of surviving cards before any removal splice
+  let reorderedCount = 0;
+  if (Array.isArray(rankedIndices) && rankedIndices.length > 1) {
+    /** @type {Map<number, number>} */
+    const rankOrderMap = new Map();
+    for (let pos = 0; pos < rankedIndices.length; pos += 1) {
+      rankOrderMap.set(rankedIndices[pos], pos);
+    }
+
+    /** @type {Map<string, Array<{ cardIdx: number, arrayPath: Array<string | number>, index: number, rank: number }>>} */
+    const slotGroups = new Map();
+    for (let i = 0; i < ast.cards.length; i += 1) {
+      if (excludedCardIdxSet.has(i)) continue;
+      const rank = rankOrderMap.get(i);
+      if (rank === undefined) continue;
+      const node = ast.cards[i];
+      const arr = resolvePath(cloned, node.arrayPath);
+      if (!Array.isArray(arr) || node.index < 0 || node.index >= arr.length) continue;
+      const slotItem = arr[node.index];
+      if (!slotItem || typeof slotItem !== 'object' || 'continuationItemRenderer' in slotItem) continue;
+
+      const wrapperKind = getSlotWrapperKind(slotItem);
+      const groupKey = `${getReorderGroupKey(node.arrayPath)}::${wrapperKind}`;
+      let group = slotGroups.get(groupKey);
+      if (!group) {
+        group = [];
+        slotGroups.set(groupKey, group);
+      }
+      group.push({ cardIdx: i, arrayPath: node.arrayPath, index: node.index, rank });
+    }
+
+    for (const group of slotGroups.values()) {
+      if (group.length < 2) continue;
+      const sortedByRank = [...group].sort((a, b) => a.rank - b.rank || a.cardIdx - b.cardIdx);
+      let changed = false;
+      for (let k = 0; k < group.length; k += 1) {
+        if (sortedByRank[k].cardIdx !== group[k].cardIdx) {
+          changed = true;
+          break;
+        }
+      }
+      if (!changed) continue;
+
+      const sortedValues = sortedByRank.map((entry) => {
+        const srcArr = resolvePath(cloned, entry.arrayPath);
+        return srcArr[entry.index];
+      });
+      for (let k = 0; k < group.length; k += 1) {
+        const dest = group[k];
+        const destArr = resolvePath(cloned, dest.arrayPath);
+        destArr[dest.index] = sortedValues[k];
+        if (sortedByRank[k].cardIdx !== dest.cardIdx) {
+          reorderedCount += 1;
+        }
+      }
+    }
+  }
+
   if (targets.length === 0) {
-    return { raw_json: cloned, removed_count: 0 };
+    return { raw_json: cloned, removed_count: 0, reordered_count: reorderedCount };
   }
 
   /** @type {Map<string, (typeof ast.shelves)[number]>} */
@@ -857,7 +962,7 @@ export function emitStrippedJson(rawJson, ast, excludeVideoIds, excludeIndices =
 
   let removedCount = 0;
 
-  // Dynamic bottom-up loop: deepest arrays mutate first, then bubble emptied shelves up to shallower depths.
+  // Phase 2: Dynamic bottom-up loop: deepest arrays mutate first, then bubble emptied shelves up to shallower depths.
   for (let d = maxDepth; d >= 0; d -= 1) {
     const levelMap = remByDepth.get(d);
     if (!levelMap) continue;
@@ -886,5 +991,19 @@ export function emitStrippedJson(rawJson, ast, excludeVideoIds, excludeIndices =
     }
   }
 
-  return { raw_json: cloned, removed_count: removedCount };
+  return { raw_json: cloned, removed_count: removedCount, reordered_count: reorderedCount };
+}
+
+/**
+ * Emit a stripped clone of `rawJson` using exact AST node coordinates (backward-compatible wrapper).
+ *
+ * @param {Record<string, any>} rawJson
+ * @param {ReturnType<typeof parseFeedDocument>} ast
+ * @param {string[]} excludeVideoIds
+ * @param {number[] | null} [excludeIndices]
+ * @returns {{ raw_json: Record<string, any>, removed_count: number }}
+ */
+export function emitStrippedJson(rawJson, ast, excludeVideoIds, excludeIndices = null) {
+  const { raw_json, removed_count } = emitTransformedJson(rawJson, ast, excludeVideoIds, excludeIndices, null);
+  return { raw_json, removed_count };
 }

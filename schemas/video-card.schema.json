@@ -22,6 +22,9 @@
     "is_subscribed": { "type": ["boolean", "null"], "default": null },
     "badges": { "type": "array", "items": { "type": "string" }, "default": [] },
     "raw_type": { "type": "string", "default": "videoRenderer" },
+    "likes": { "type": ["integer", "null"], "minimum": 0, "default": null },
+    "comments": { "type": ["integer", "null"], "minimum": 0, "default": null },
+    "tags": { "type": "array", "items": { "type": "string" }, "default": [] },
     "feedback_tokens": {
       "type": "object",
       "additionalProperties": false,

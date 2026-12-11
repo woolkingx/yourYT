@@ -1,8 +1,8 @@
 # yourYT — YouTube Feed Filter
 
-A local-only **Firefox Manifest V3** extension (`128+` / `140` / `153`) that filters YouTube recommendations at the Firefox network layer **before rendering**—eliminating duplicate cards, stale impressions, Shorts/ads/mixes, and clickbait without cloud backends, `MAIN` world script-injection races, or layout flicker.
+A local-only **Firefox Manifest V2** extension (`115 ESR+` / `128+` / `140` / `153+`, compatible across MV2-only and MV3-capable Gecko browsers) that filters YouTube recommendations at the Firefox network layer **before rendering**—eliminating duplicate cards, stale impressions, Shorts/ads/mixes, and clickbait without cloud backends, `MAIN` world script-injection races, or layout flicker.
 
-> **Firefox-only by design**: Uses Firefox's native `browser.webRequest.filterResponseData()` API (Chromium/Chrome MV3 does not support streaming response body filtering and is not supported).
+> **Firefox-only MV2 by design**: Prioritizes deterministic controllability via Firefox's native `browser.webRequest.filterResponseData()`, install-time host permissions, and a persistent ESM background module (`persistent: true`) without MV3 Event Page idle eviction. Chromium/Chrome is not supported.
 
 ## Key Features
 
@@ -11,8 +11,8 @@ A local-only **Firefox Manifest V3** extension (`128+` / `140` / `153`) that fil
 - **Standards-Based BCP-47 CLDR Parsing**: Uses request/page BCP-47 `hl` codes with the browser's built-in `Intl.NumberFormat` & `Intl.RelativeTimeFormat` (ICU/CLDR) tables (`yt-locale-parser.mjs`) to normalize localized view counts and publish ages accurately across CJK, English, European, and RTL locales.
 - **Native-Scroll Single-Batch Filtering + Viewport Floor**: Filters each YouTube-initiated page load or scroll continuation cleanly while preserving `continuationItemRenderer` verbatim—never fabricating extra continuation requests or stuffing excess pages. Includes a bounded page-side floor nudge (`min_visible_cards`, `max_auto_loads`) when strict filters empty a screen.
 - **Impression Cooling & Picked Detection**: Sliding-window IndexedDB history (`yt.history`) hosted in Background tracks seen counts across tabs and detects middle-click / modifier-click opens so already-picked or repeatedly ignored videos are excluded on subsequent loads.
-- **Unified Keyword & Regex Rules**: Single `block_patterns` list supporting case-insensitive keywords, `/pattern/flags` regular expressions, optional `title:` / `channel:` targeting, numeric thresholds (views, duration, multi-unit publish age), and a built-in **Regex Calculator** with live preview.
-- **Bilingual UI & Switchable Themes**: English (`en`) and Traditional Chinese (`zh_TW`) UI + `_locales/`, switchable themes (`System`, `Dark`, `Light`, `YouTube`), and session-scoped live Debug diagnostics (`browser.storage.session`).
+- **Unified Dynamic + Static Rule Base & 100-Point Re-ranking**: Single flat `rule_table[]` uniting ALL rules—editable dynamic defaults (Shorts/ads/mix/members/live/watched, progressive impression fatigue, structural Noisy-OR & cross-channel spam clusters) and custom static rules (including editable/deletable starter clickbait keyword examples, with `is`, `contains` + `|` multi-term, numeric bounds, optional `regex`) supporting `drop`, `pin` (Pin Shield floor `>= 72%` + soft-drop immunity), `boost` (`101–300%`), and `demote` (`10–99%`). Scores use a 100-point (= 100%) scale with a 5-feature objective base (Winsorized `[P5..P95]`, missing-field weight renormalization), Pin protection zone, incremental MMR diversity, and same-channel throttling—emitting one stripped & slot-preserving reordered JSON response before rendering.
+- **Bilingual Table-List UI & Switchable Themes**: English (`en`) and Traditional Chinese (`zh_TW`) UI + `_locales/`, full-page Default/Custom table lists with Edit/Apply/Cancel/Reset row controls, duplicate/conflict/range validation with toast & inline notes, switchable 3-state themes (`System`, `Dark`, `Light`, `YouTube`), and a 6-column Rule-Table-aligned live Debug table (`Rank | Video ID | Title | Action | Weight / Score | Matched Rules`).
 
 ## Architecture
 
@@ -20,16 +20,16 @@ Pure ESM (`.mjs` + JSDoc), zero-build, schema-first design under JSON Schema Dra
 
 - `schemas/` — Draft-07 contracts (`VideoCard`, `FilterProfile`, `RPC2`, and 6-node method schemas)
 - `src/core/` — Schema validator, RPC2 dispatcher, structured logger
-- `src/domain/` — Pure domain nodes (`yt.profile`, `yt.filter`, `yt.history`)
-- `src/youtube/` — HTML5/JS Lexer patcher (`yt-html-patcher.mjs`), BCP-47 CLDR locale parser (`yt-locale-parser.mjs`), typed Feed AST (`yt-feed-ast.mjs`), adapter (`yt.adapter`), rate-limited feedback (`yt.feedback`)
-- `src/extension/` — MV3 background module (`background.mjs`), `webRequest.filterResponseData` interceptor (`net-interceptor.mjs`), minimal Isolated World (`picked` + native-scroll floor), IndexedDB store, popup (`panel.html`), settings (`options.html`), i18n, and themes
+- `src/domain/` — Pure domain nodes (`yt.profile` with default rule seeding & legacy migration, `yt.filter` unified Rule Base evaluator, `yt-scoring.mjs` 100-pt scoring/Noisy-OR/MMR helper, `yt.history`)
+- `src/youtube/` — HTML5/JS Lexer patcher (`yt-html-patcher.mjs`), BCP-47 CLDR locale parser (`yt-locale-parser.mjs`), typed Feed AST with slot-preserving reorder (`yt-feed-ast.mjs`), adapter (`yt.adapter`), rate-limited feedback (`yt.feedback`)
+- `src/extension/` — Persistent MV2 ESM background module (`background.mjs`), `webRequest.filterResponseData` interceptor (`net-interceptor.mjs`), minimal Isolated World (`picked` + native-scroll floor), IndexedDB store, popup (`panel.html`), table-list settings (`options.html`), i18n, and themes
 
 ## Installation (Firefox)
 
-1. Download `youryt-0.2.0.xpi` (or `.zip`) from the [Releases](../../releases).
+1. Download `youryt-0.3.0.xpi` (or `.zip`) from the [Releases](../../releases).
 2. In Firefox:
    - Open `about:addons` → gear icon → **Install Add-on From File...** (for signed/developer builds) or `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on...** → select `.xpi` / `.zip`.
-3. Grant site access to `https://www.youtube.com/*` if prompted (a yellow banner in the popup or settings page lets you grant it with one click if missing).
+3. `https://www.youtube.com/*` permission is granted automatically on install under MV2 (the popup/options banner remains as a fallback if site access is manually restricted).
 
 ## Development & Verification Gates
 

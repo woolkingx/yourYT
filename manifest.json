@@ -1,22 +1,28 @@
 {
-  "manifest_version": 3,
+  "manifest_version": 2,
   "name": "__MSG_extName__",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "default_locale": "en",
   "description": "__MSG_extDesc__",
   "browser_specific_settings": {
     "gecko": {
       "id": "youryt@woolkingx.local",
-      "strict_min_version": "128.0"
+      "strict_min_version": "115.0"
     }
   },
-  "permissions": ["storage", "tabs", "webRequest", "webRequestBlocking", "webRequestFilterResponse"],
-  "host_permissions": ["https://www.youtube.com/*"],
+  "permissions": [
+    "storage",
+    "tabs",
+    "webRequest",
+    "webRequestBlocking",
+    "https://www.youtube.com/*"
+  ],
   "background": {
     "scripts": ["src/extension/background.mjs"],
-    "type": "module"
+    "type": "module",
+    "persistent": true
   },
-  "action": {
+  "browser_action": {
     "default_popup": "src/extension/panel.html",
     "default_title": "__MSG_extName__"
   },
@@ -33,19 +39,8 @@
     }
   ],
   "web_accessible_resources": [
-    {
-      "resources": [
-        "schemas/*.json",
-        "schemas/methods/*.json",
-        "src/core/*.mjs",
-        "src/domain/*.mjs",
-        "src/youtube/*.mjs",
-        "src/extension/*.mjs",
-        "src/extension/panel.html",
-        "src/extension/panel.css",
-        "src/extension/themes.css"
-      ],
-      "matches": ["https://www.youtube.com/*"]
-    }
-  ]
+    "src/extension/isolated-world.mjs",
+    "src/core/logger.mjs"
+  ],
+  "content_security_policy": "script-src 'self'; object-src 'self'"
 }

@@ -122,28 +122,32 @@
         <section class="popup-card">
           <div class="card-head">
             <span data-i18n="quick_filters">Quick Filters</span>
-            <span id="filter-count" class="meta">0/5</span>
+            <span id="filter-count" class="meta">0/6</span>
           </div>
           <div class="switch-list">
             <label class="switch-row">
               <span class="switch-title" data-i18n="hide_shorts">Hide Shorts</span>
-              <input id="rule-shorts" type="checkbox" class="switch" data-filter="hide_shorts" />
+              <input id="rule-shorts" type="checkbox" class="switch" data-filter="default_hide_shorts" />
             </label>
             <label class="switch-row">
               <span class="switch-title" data-i18n="hide_ads">Hide Ads</span>
-              <input id="rule-ads" type="checkbox" class="switch" data-filter="hide_ads" />
+              <input id="rule-ads" type="checkbox" class="switch" data-filter="default_hide_ads" />
             </label>
             <label class="switch-row">
               <span class="switch-title" data-i18n="hide_mix">Hide Mixes</span>
-              <input id="rule-mix" type="checkbox" class="switch" data-filter="hide_mix" />
+              <input id="rule-mix" type="checkbox" class="switch" data-filter="default_hide_mix" />
             </label>
             <label class="switch-row">
               <span class="switch-title" data-i18n="hide_live">Hide Live</span>
-              <input id="rule-live" type="checkbox" class="switch" data-filter="hide_live" />
+              <input id="rule-live" type="checkbox" class="switch" data-filter="default_hide_live" />
             </label>
             <label class="switch-row">
               <span class="switch-title" data-i18n="hide_members">Members-Only</span>
-              <input id="rule-members" type="checkbox" class="switch" data-filter="hide_members_only" />
+              <input id="rule-members" type="checkbox" class="switch" data-filter="default_hide_members" />
+            </label>
+            <label class="switch-row">
+              <span class="switch-title" data-i18n="ranking_quick_toggle">100-Pt Re-ranking</span>
+              <input id="ranking-enabled" type="checkbox" class="switch" data-ranking="enabled" />
             </label>
           </div>
         </section>

@@ -2,8 +2,55 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "yt.filter_profile.schema.json",
   "type": "object",
-  "required": ["id", "name", "scopes", "history_cache", "native_scroll", "rules"],
+  "required": ["id", "name", "scopes", "history_cache", "native_scroll", "rule_table", "ranking"],
   "additionalProperties": false,
+  "definitions": {
+    "ruleEntry": {
+      "type": "object",
+      "required": ["id", "enabled", "source", "field", "op", "value", "action"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "enabled": { "type": "boolean", "default": true },
+        "source": { "type": "string", "enum": ["default", "custom"], "default": "custom" },
+        "field": {
+          "type": "string",
+          "enum": [
+            "is_short",
+            "is_ad",
+            "is_mix",
+            "is_live",
+            "is_members_only",
+            "watched_percent",
+            "views",
+            "duration_sec",
+            "age_hours",
+            "history.loaded",
+            "history.picked",
+            "base_score",
+            "spam.risk",
+            "spam.title_bait",
+            "spam.cluster_size",
+            "spam.tag_stuffing",
+            "spam.comment_skew",
+            "title",
+            "channel",
+            "any",
+            "tag",
+            "video_id"
+          ]
+        },
+        "op": {
+          "type": "string",
+          "enum": ["is", "is_not", "contains", "not_contains", "gte", "gt", "lte", "lt", "progressive", "regex"]
+        },
+        "value": { "type": ["boolean", "number", "string"] },
+        "action": { "type": "string", "enum": ["drop", "pin", "boost", "demote"] },
+        "weight": { "type": "number", "minimum": 10, "maximum": 300, "default": 100 },
+        "soft": { "type": "boolean", "default": false }
+      }
+    }
+  },
   "properties": {
     "id": { "type": "string", "minLength": 1 },
     "name": { "type": "string", "minLength": 1 },
@@ -23,7 +70,7 @@
       "properties": {
         "enabled": { "type": "boolean", "default": true },
         "ttl_hours": { "type": "integer", "minimum": 1, "maximum": 720, "default": 168 },
-        "max_impressions": { "type": "integer", "minimum": 1, "maximum": 20, "default": 2 },
+        "max_impressions": { "type": "integer", "minimum": 1, "maximum": 20, "default": 3 },
         "exclude_picked": { "type": "boolean", "default": true }
       }
     },
@@ -35,6 +82,65 @@
         "min_visible_cards": { "type": "integer", "minimum": 1, "maximum": 60, "default": 12 },
         "max_auto_loads": { "type": "integer", "minimum": 0, "maximum": 20, "default": 5 }
       }
+    },
+    "ranking": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "scopes": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "home": { "type": "boolean", "default": true },
+            "watch_next": { "type": "boolean", "default": true },
+            "search": { "type": "boolean", "default": false },
+            "subscriptions": { "type": "boolean", "default": false }
+          },
+          "default": {}
+        },
+        "weights": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "views": { "type": "number", "minimum": 0, "maximum": 100, "default": 20 },
+            "velocity": { "type": "number", "minimum": 0, "maximum": 100, "default": 30 },
+            "engagement": { "type": "number", "minimum": 0, "maximum": 100, "default": 15 },
+            "recency": { "type": "number", "minimum": 0, "maximum": 100, "default": 25 },
+            "tags": { "type": "number", "minimum": 0, "maximum": 100, "default": 0 },
+            "duration": { "type": "number", "minimum": 0, "maximum": 100, "default": 10 }
+          },
+          "default": {}
+        },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "half_life_hours": { "type": "number", "minimum": 1, "maximum": 720, "default": 72 },
+            "mmr_lambda": { "type": "number", "minimum": 0, "maximum": 100, "default": 70 },
+            "max_consecutive_channel": { "type": "integer", "minimum": 1, "maximum": 10, "default": 2 },
+            "duration_min_sec": { "type": "integer", "minimum": 0, "maximum": 14400, "default": 480 },
+            "duration_max_sec": { "type": "integer", "minimum": 60, "maximum": 28800, "default": 2700 },
+            "preferred_tags": {
+              "type": "object",
+              "additionalProperties": { "type": "number", "minimum": 0, "maximum": 100 },
+              "default": {}
+            },
+            "bait_keywords": {
+              "type": "object",
+              "additionalProperties": { "type": "number", "minimum": 0, "maximum": 100 },
+              "default": {}
+            }
+          },
+          "default": {}
+        }
+      },
+      "default": {}
+    },
+    "rule_table": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/ruleEntry" },
+      "default": []
     },
     "rules": {
       "type": "object",
@@ -54,10 +160,7 @@
         "max_age_hours": { "type": ["number", "null"], "minimum": 0, "default": null },
         "block_patterns": {
           "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          },
+          "items": { "type": "string", "minLength": 1 },
           "default": []
         },
         "block_channel_ids": { "type": "array", "items": { "type": "string" }, "default": [] },
@@ -78,7 +181,8 @@
           },
           "default": []
         }
-      }
+      },
+      "default": {}
     },
     "feedback": {
       "type": "object",

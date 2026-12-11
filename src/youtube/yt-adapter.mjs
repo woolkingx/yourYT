@@ -5,6 +5,7 @@
 
 import {
   emitStrippedJson,
+  emitTransformedJson,
   extractYtText,
   hasContinuationEnvelope,
   parseDurationSec,
@@ -15,7 +16,7 @@ import {
   parseViewsWithLocale,
 } from './yt-locale-parser.mjs';
 
-export { extractYtText, hasContinuationEnvelope, parseDurationSec, parseFeedDocument, emitStrippedJson };
+export { extractYtText, hasContinuationEnvelope, parseDurationSec, parseFeedDocument, emitStrippedJson, emitTransformedJson };
 
 /**
  * Normalize localized view count text to integer (defaults to `'en'`, pass BCP-47 `locale` when known).

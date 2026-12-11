@@ -283,8 +283,8 @@ netInterceptor = createNetInterceptor({
   log: bgLog,
 });
 
-// Install webRequest listener synchronously at top-level so Firefox MV3 event page
-// wakes up reliably on matching YouTube requests.
+// Install webRequest listener synchronously at top-level during background startup
+// so initial matching YouTube requests are intercepted deterministically.
 netInterceptor.installWebRequestListener();
 
 browser.storage.onChanged.addListener((changes, areaName) => {

@@ -46,12 +46,19 @@ function setViewState(viewState, errorMsg) {
   }
 }
 
+function findRuleEnabled(profile, ruleId, fallbackBool) {
+  const row = Array.isArray(profile?.rule_table)
+    ? profile.rule_table.find((r) => r && r.id === ruleId)
+    : null;
+  return row ? Boolean(row.enabled) : Boolean(fallbackBool);
+}
+
 function updateToggleCounters() {
   const scopeInputs = [...document.querySelectorAll('input[data-scope]')];
   const scopeChecked = scopeInputs.filter((el) => el.checked).length;
   $('scope-count').textContent = `${scopeChecked}/${scopeInputs.length}`;
 
-  const filterInputs = [...document.querySelectorAll('input[data-filter]')];
+  const filterInputs = [...document.querySelectorAll('input[data-filter], input[data-ranking]')];
   const filterChecked = filterInputs.filter((el) => el.checked).length;
   $('filter-count').textContent = `${filterChecked}/${filterInputs.length}`;
 }
@@ -63,11 +70,12 @@ function populateQuickForm(profile) {
   $('scope-search').checked = Boolean(profile.scopes?.search);
   $('scope-subs').checked = Boolean(profile.scopes?.subscriptions);
 
-  $('rule-shorts').checked = Boolean(profile.rules?.hide_shorts);
-  $('rule-ads').checked = Boolean(profile.rules?.hide_ads);
-  $('rule-mix').checked = Boolean(profile.rules?.hide_mix);
-  $('rule-live').checked = Boolean(profile.rules?.hide_live);
-  $('rule-members').checked = Boolean(profile.rules?.hide_members_only);
+  $('rule-shorts').checked = findRuleEnabled(profile, 'default_hide_shorts', profile.rules?.hide_shorts);
+  $('rule-ads').checked = findRuleEnabled(profile, 'default_hide_ads', profile.rules?.hide_ads);
+  $('rule-mix').checked = findRuleEnabled(profile, 'default_hide_mix', profile.rules?.hide_mix);
+  $('rule-live').checked = findRuleEnabled(profile, 'default_hide_live', profile.rules?.hide_live);
+  $('rule-members').checked = findRuleEnabled(profile, 'default_hide_members', profile.rules?.hide_members_only);
+  $('ranking-enabled').checked = Boolean(profile.ranking?.enabled);
   updateToggleCounters();
 }
 
@@ -165,13 +173,23 @@ async function refresh(opts = {}) {
     setViewState('data');
   } catch (err) {
     if (mySeq !== refreshSeq) return;
-    setViewState('error', err?.message || '未知錯誤');
+    setViewState('error', err?.message || t('unknown_error'));
   }
 }
 
 async function saveQuickProfileChanges(revertEl) {
   if (!activeProfile) return;
   updateToggleCounters();
+  const toggleMap = {
+    default_hide_shorts: $('rule-shorts').checked,
+    default_hide_ads: $('rule-ads').checked,
+    default_hide_mix: $('rule-mix').checked,
+    default_hide_live: $('rule-live').checked,
+    default_hide_members: $('rule-members').checked,
+  };
+  const nextRuleTable = (Array.isArray(activeProfile.rule_table) ? activeProfile.rule_table : []).map((r) =>
+    r && Object.hasOwn(toggleMap, r.id) ? { ...r, enabled: toggleMap[r.id] } : r,
+  );
   const updated = {
     ...activeProfile,
     scopes: {
@@ -180,13 +198,18 @@ async function saveQuickProfileChanges(revertEl) {
       search: $('scope-search').checked,
       subscriptions: $('scope-subs').checked,
     },
+    ranking: {
+      ...(activeProfile.ranking || {}),
+      enabled: $('ranking-enabled').checked,
+    },
+    rule_table: nextRuleTable,
     rules: {
       ...(activeProfile.rules || {}),
-      hide_shorts: $('rule-shorts').checked,
-      hide_ads: $('rule-ads').checked,
-      hide_mix: $('rule-mix').checked,
-      hide_live: $('rule-live').checked,
-      hide_members_only: $('rule-members').checked,
+      hide_shorts: toggleMap.default_hide_shorts,
+      hide_ads: toggleMap.default_hide_ads,
+      hide_mix: toggleMap.default_hide_mix,
+      hide_live: toggleMap.default_hide_live,
+      hide_members_only: toggleMap.default_hide_members,
     },
   };
   try {
@@ -202,7 +225,7 @@ async function saveQuickProfileChanges(revertEl) {
   }
 }
 
-for (const el of document.querySelectorAll('input[data-scope], input[data-filter]')) {
+for (const el of document.querySelectorAll('input[data-scope], input[data-filter], input[data-ranking]')) {
   el.addEventListener('change', (e) => {
     void saveQuickProfileChanges(/** @type {HTMLInputElement} */ (e.target));
   });
