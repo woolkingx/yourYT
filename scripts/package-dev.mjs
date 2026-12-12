@@ -19,7 +19,7 @@ const zipPath = join(outDir, `${baseName}.zip`);
 const xpiPath = join(outDir, `${baseName}.xpi`);
 
 mkdirSync(outDir, { recursive: true });
-execFileSync('zip', ['-r', zipPath, 'manifest.json', '_locales', 'schemas', 'src', '-x', '*/.gitkeep'], {
+execFileSync('zip', ['-r', zipPath, 'manifest.json', 'icons', '_locales', 'schemas', 'src', '-x', '*/.gitkeep'], {
   cwd: rootDir,
   stdio: 'inherit',
 });

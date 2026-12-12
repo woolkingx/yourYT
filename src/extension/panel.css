@@ -56,6 +56,7 @@ body.popup-body {
   height: 26px;
   border-radius: 7px;
   flex-shrink: 0;
+  color: var(--on-accent);
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   display: grid;
   place-items: center;
@@ -358,7 +359,7 @@ body.popup-body {
 
 .switch:checked::after {
   transform: translateX(15px);
-  background: #ffffff;
+  background: var(--switch-knob);
 }
 
 .switch.master:checked {
@@ -536,13 +537,13 @@ body.full-tab .theme-select {
 .btn.primary {
   background: var(--accent-primary);
   border-color: var(--accent-primary);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .btn.danger {
   background: var(--accent-danger);
   border-color: var(--accent-danger);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .btn:disabled {
@@ -685,11 +686,6 @@ textarea {
   background: var(--border-subtle);
   color: var(--text-primary);
   font-size: var(--fs-xs);
-}
-
-.debug-tag.pin {
-  color: var(--accent);
-  font-weight: 600;
 }
 
 .debug-tag.warn {
@@ -863,11 +859,6 @@ textarea {
   text-align: right;
 }
 
-.debug-score.pin {
-  color: var(--accent);
-  font-weight: 600;
-}
-
 .rule-note {
   margin: var(--space-2) 0 0;
   padding: 6px 10px;
@@ -924,5 +915,47 @@ textarea {
 
 .toast-close:hover {
   color: var(--text-primary);
+}
+
+.toast-notice.danger {
+  border-color: var(--accent-danger);
+}
+
+.rule-row.state-off {
+  opacity: 0.56;
+}
+
+.cell-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--fs-xs);
+  word-break: break-all;
+}
+
+.row-ctrl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.act-drop,
+.act-dropped {
+  border-color: var(--accent-danger);
+  color: var(--accent-danger);
+}
+
+.act-boost,
+.act-boosted {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.act-demote,
+.act-demoted {
+  border-color: var(--accent-warn);
+  color: var(--accent-warn);
+}
+
+.act-kept {
+  color: var(--text-muted);
 }
 

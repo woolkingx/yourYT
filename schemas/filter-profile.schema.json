@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "yt.filter_profile.schema.json",
+  "$id": "filter-profile.schema.json",
   "type": "object",
   "required": ["id", "name", "scopes", "history_cache", "native_scroll", "rule_table", "ranking"],
   "additionalProperties": false,
@@ -21,15 +21,20 @@
             "is_mix",
             "is_live",
             "is_members_only",
+            "is_subscribed",
             "watched_percent",
             "views",
             "duration_sec",
             "age_hours",
-            "history.loaded",
+            "history.shown",
+            "history.api_loaded",
             "history.picked",
+            "history.watched",
+            "history.blocked",
+            "history.last_action",
+            "history.dropped_count",
             "base_score",
             "spam.risk",
-            "spam.title_bait",
             "spam.cluster_size",
             "spam.tag_stuffing",
             "spam.comment_skew",
@@ -45,9 +50,8 @@
           "enum": ["is", "is_not", "contains", "not_contains", "gte", "gt", "lte", "lt", "progressive", "regex"]
         },
         "value": { "type": ["boolean", "number", "string"] },
-        "action": { "type": "string", "enum": ["drop", "pin", "boost", "demote"] },
-        "weight": { "type": "number", "minimum": 10, "maximum": 300, "default": 100 },
-        "soft": { "type": "boolean", "default": false }
+        "action": { "type": "string", "enum": ["drop", "boost", "demote"] },
+        "weight": { "type": "number", "minimum": 10, "maximum": 300, "default": 100 }
       }
     }
   },
@@ -62,17 +66,17 @@
         "watch_next": { "type": "boolean", "default": true },
         "search": { "type": "boolean", "default": false },
         "subscriptions": { "type": "boolean", "default": false }
-      }
+      },
+      "default": {}
     },
     "history_cache": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "enabled": { "type": "boolean", "default": true },
-        "ttl_hours": { "type": "integer", "minimum": 1, "maximum": 720, "default": 168 },
-        "max_impressions": { "type": "integer", "minimum": 1, "maximum": 20, "default": 3 },
-        "exclude_picked": { "type": "boolean", "default": true }
-      }
+        "ttl_hours": { "type": "integer", "minimum": 1, "maximum": 720, "default": 168 }
+      },
+      "default": {}
     },
     "native_scroll": {
       "type": "object",
@@ -81,7 +85,8 @@
         "enabled": { "type": "boolean", "default": true },
         "min_visible_cards": { "type": "integer", "minimum": 1, "maximum": 60, "default": 12 },
         "max_auto_loads": { "type": "integer", "minimum": 0, "maximum": 20, "default": 5 }
-      }
+      },
+      "default": {}
     },
     "ranking": {
       "type": "object",
@@ -104,10 +109,9 @@
           "additionalProperties": false,
           "properties": {
             "views": { "type": "number", "minimum": 0, "maximum": 100, "default": 20 },
-            "velocity": { "type": "number", "minimum": 0, "maximum": 100, "default": 30 },
+            "velocity": { "type": "number", "minimum": 0, "maximum": 100, "default": 35 },
             "engagement": { "type": "number", "minimum": 0, "maximum": 100, "default": 15 },
-            "recency": { "type": "number", "minimum": 0, "maximum": 100, "default": 25 },
-            "tags": { "type": "number", "minimum": 0, "maximum": 100, "default": 0 },
+            "recency": { "type": "number", "minimum": 0, "maximum": 100, "default": 20 },
             "duration": { "type": "number", "minimum": 0, "maximum": 100, "default": 10 }
           },
           "default": {}
@@ -120,17 +124,7 @@
             "mmr_lambda": { "type": "number", "minimum": 0, "maximum": 100, "default": 70 },
             "max_consecutive_channel": { "type": "integer", "minimum": 1, "maximum": 10, "default": 2 },
             "duration_min_sec": { "type": "integer", "minimum": 0, "maximum": 14400, "default": 480 },
-            "duration_max_sec": { "type": "integer", "minimum": 60, "maximum": 28800, "default": 2700 },
-            "preferred_tags": {
-              "type": "object",
-              "additionalProperties": { "type": "number", "minimum": 0, "maximum": 100 },
-              "default": {}
-            },
-            "bait_keywords": {
-              "type": "object",
-              "additionalProperties": { "type": "number", "minimum": 0, "maximum": 100 },
-              "default": {}
-            }
+            "duration_max_sec": { "type": "integer", "minimum": 60, "maximum": 28800, "default": 2700 }
           },
           "default": {}
         }
@@ -141,48 +135,6 @@
       "type": "array",
       "items": { "$ref": "#/definitions/ruleEntry" },
       "default": []
-    },
-    "rules": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "hide_shorts": { "type": "boolean", "default": true },
-        "hide_ads": { "type": "boolean", "default": true },
-        "hide_mix": { "type": "boolean", "default": true },
-        "hide_live": { "type": "boolean", "default": false },
-        "hide_members_only": { "type": "boolean", "default": true },
-        "max_watched_percent": { "type": "integer", "minimum": 0, "maximum": 100, "default": 80 },
-        "min_views": { "type": ["integer", "null"], "minimum": 0, "default": null },
-        "max_views": { "type": ["integer", "null"], "minimum": 0, "default": null },
-        "min_duration_sec": { "type": ["integer", "null"], "minimum": 0, "default": null },
-        "max_duration_sec": { "type": ["integer", "null"], "minimum": 0, "default": null },
-        "min_age_hours": { "type": ["number", "null"], "minimum": 0, "default": null },
-        "max_age_hours": { "type": ["number", "null"], "minimum": 0, "default": null },
-        "block_patterns": {
-          "type": "array",
-          "items": { "type": "string", "minLength": 1 },
-          "default": []
-        },
-        "block_channel_ids": { "type": "array", "items": { "type": "string" }, "default": [] },
-        "block_title_keywords": { "type": "array", "items": { "type": "string" }, "default": [] },
-        "block_title_regex": { "type": "array", "items": { "type": "string" }, "default": [] },
-        "exclude_json_paths": {
-          "type": "array",
-          "description": "Exclude rules against raw JSON nodes (dot.path + operator + target value).",
-          "items": {
-            "type": "object",
-            "required": ["path", "op"],
-            "additionalProperties": false,
-            "properties": {
-              "path": { "type": "string" },
-              "op": { "type": "string", "enum": ["exists", "eq", "contains", "regex"] },
-              "value": { "type": ["string", "number", "boolean", "null"] }
-            }
-          },
-          "default": []
-        }
-      },
-      "default": {}
     },
     "feedback": {
       "type": "object",

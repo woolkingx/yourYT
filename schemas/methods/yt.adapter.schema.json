@@ -1,55 +1,86 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "yt.adapter.schema.json",
-  "title": "yt.adapter RPC2 method contracts",
+  "type": "object",
   "definitions": {
-    "extractCards.params": {
+    "classifyRequest.params": {
       "type": "object",
-      "required": ["scope", "raw_json"],
+      "required": ["url", "request_type"],
       "additionalProperties": false,
       "properties": {
+        "url": { "type": "string", "minLength": 1 },
+        "request_type": { "type": "string", "enum": ["main_frame", "xmlhttprequest", "fetch", "other"] },
+        "method": { "type": "string" },
+        "page_url": { "type": "string" },
+        "body_json": { "type": ["object", "null"] },
+        "tab_scope": { "type": ["string", "null"] }
+      }
+    },
+    "classifyRequest.result": {
+      "type": "object",
+      "required": ["matched"],
+      "additionalProperties": false,
+      "properties": {
+        "matched": { "type": "boolean" },
+        "kind": { "type": "string", "enum": ["main_frame", "browse", "search", "next", "other"] },
         "scope": { "type": "string", "enum": ["home", "watch_next", "search", "subscriptions"] },
-        "raw_json": { "type": "object" },
-        "locale": { "type": ["string", "null"] }
+        "target": { "type": "string" },
+        "is_continuation": { "type": "boolean" },
+        "explicit_scope": { "type": "boolean" }
+      }
+    },
+    "extractCards.params": {
+      "type": "object",
+      "required": ["kind", "scope", "raw_text"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "type": "string", "enum": ["main_frame_html", "api_json"] },
+        "scope": { "type": "string", "enum": ["home", "watch_next", "search", "subscriptions"] },
+        "raw_text": { "type": "string" },
+        "request_url": { "type": "string" },
+        "locale": { "type": "string" }
       }
     },
     "extractCards.result": {
       "type": "object",
-      "required": ["cards", "continuation_token"],
+      "required": ["cards", "extracted_count", "is_continuation", "is_reload_command", "passthrough"],
       "additionalProperties": false,
       "properties": {
         "cards": {
           "type": "array",
           "items": { "$ref": "../video-card.schema.json" }
         },
-        "continuation_token": { "type": ["string", "null"], "default": null }
+        "extracted_count": { "type": "integer", "minimum": 0 },
+        "is_continuation": { "type": "boolean" },
+        "is_reload_command": { "type": "boolean" },
+        "locale": { "type": "string" },
+        "context_token": { "type": "string" },
+        "passthrough": { "type": "boolean" },
+        "passthrough_reason": { "type": "string" }
       }
     },
-    "stripCards.params": {
+    "transformFeed.params": {
       "type": "object",
-      "required": ["scope", "raw_json", "exclude_video_ids"],
+      "required": ["kind", "exclude_indices"],
       "additionalProperties": false,
       "properties": {
-        "scope": { "type": "string", "enum": ["home", "watch_next", "search", "subscriptions"] },
-        "raw_json": { "type": "object" },
-        "locale": { "type": ["string", "null"] },
-        "exclude_video_ids": {
-          "type": "array",
-          "items": { "type": "string", "minLength": 1 }
-        },
-        "exclude_indices": {
-          "type": "array",
-          "items": { "type": "integer", "minimum": 0 }
-        }
+        "context_token": { "type": "string" },
+        "kind": { "type": "string", "enum": ["main_frame_html", "api_json"] },
+        "raw_text": { "type": "string" },
+        "exclude_indices": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
+        "ranked_indices": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
+        "preserve_continuation": { "type": "boolean", "default": true }
       }
     },
-    "stripCards.result": {
+    "transformFeed.result": {
       "type": "object",
-      "required": ["raw_json", "removed_count"],
+      "required": ["modified", "removed_count", "reordered_count"],
       "additionalProperties": false,
       "properties": {
-        "raw_json": { "type": "object" },
-        "removed_count": { "type": "integer", "minimum": 0 }
+        "modified": { "type": "boolean" },
+        "output_text": { "type": "string" },
+        "removed_count": { "type": "integer", "minimum": 0 },
+        "reordered_count": { "type": "integer", "minimum": 0 }
       }
     }
   }

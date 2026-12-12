@@ -1,19 +1,13 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const rootDir = resolve(__dirname, '..');
 const schemasDir = join(rootDir, 'schemas');
+const strictContracts = process.argv.includes('--strict-contracts');
 
-const EXPECTED_METHODS = {
-  'yt.adapter': ['extractCards', 'stripCards'],
-  'yt.history': ['recordImpressions', 'markPicked', 'queryState', 'pruneExpired'],
-  'yt.profile': ['list', 'switchActive', 'upsert', 'exportImport'],
-  'yt.filter': ['evaluateBatch'],
-  'yt.feedback': ['sendNotInterested', 'blockChannel'],
-  'yt.ui': ['getPageSummary', 'setEnabled', 'togglePanel'],
-};
+const EXPECTED_NODES = ['yt.adapter', 'yt.history', 'yt.profile', 'yt.filter', 'yt.feedback', 'yt.ui'];
 
 /**
  * Recursively collect all .json files under a directory.
@@ -117,7 +111,9 @@ for (const [file, doc] of docsByPath.entries()) {
   }
 }
 
-for (const [node, methods] of Object.entries(EXPECTED_METHODS)) {
+const declaredMethods = new Set();
+
+for (const node of EXPECTED_NODES) {
   const methodFile = join(schemasDir, 'methods', `${node}.schema.json`);
   const doc = docsByPath.get(methodFile);
   if (!doc) {
@@ -125,11 +121,45 @@ for (const [node, methods] of Object.entries(EXPECTED_METHODS)) {
     continue;
   }
   const defs = doc.definitions || {};
-  for (const method of methods) {
-    for (const suffix of ['params', 'result']) {
-      const key = `${method}.${suffix}`;
-      if (!defs[key]) {
-        errors.push(`Missing definition "${key}" in ${methodFile}`);
+  const paramKeys = Object.keys(defs).filter((k) => k.endsWith('.params'));
+  if (paramKeys.length === 0) {
+    errors.push(`No "<method>.params" definitions declared in ${methodFile}`);
+  }
+  for (const pk of paramKeys) {
+    const methodName = pk.slice(0, -'.params'.length);
+    if (!defs[`${methodName}.result`]) {
+      errors.push(`Missing matching "${methodName}.result" definition in ${methodFile}`);
+    } else {
+      declaredMethods.add(`${node}.${methodName}`);
+    }
+  }
+}
+
+if (strictContracts) {
+  for (const [file, doc] of docsByPath.entries()) {
+    const rel = relative(schemasDir, file).replace(/\\/g, '/');
+    const expectedId = rel.includes('/') ? rel.split('/').pop() : rel;
+    if (doc.$id && doc.$id !== expectedId) {
+      errors.push(`Strict schema $id mismatch in ${rel}: expected "${expectedId}", got "${doc.$id}"`);
+    }
+  }
+
+  const bgPath = join(rootDir, 'src', 'extension', 'background.mjs');
+  if (!existsSync(bgPath)) {
+    errors.push('Strict contract gate missing src/extension/background.mjs');
+  } else {
+    const bgSrc = readFileSync(bgPath, 'utf8');
+    const registered = new Set(
+      [...bgSrc.matchAll(/dispatcher\.register\s*\(\s*['"]([^'"]+)['"]/g)].map((m) => m[1]),
+    );
+    for (const m of declaredMethods) {
+      if (!registered.has(m)) {
+        errors.push(`Declared schema method "${m}" is not registered in background.mjs`);
+      }
+    }
+    for (const m of registered) {
+      if (!declaredMethods.has(m)) {
+        errors.push(`Registered handler "${m}" in background.mjs has no schema contract`);
       }
     }
   }
@@ -141,4 +171,6 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log(`Schema Gate PASSED: ${files.length} Draft-07 schema files verified, all $ref and 6-node RPC2 method contracts resolved.`);
+console.log(
+  `Schema Gate PASSED${strictContracts ? ' [strict-contracts]' : ''}: ${files.length} Draft-07 schema files verified, all $ref and ${declaredMethods.size} RPC2 method contracts across ${EXPECTED_NODES.length} nodes resolved.`,
+);

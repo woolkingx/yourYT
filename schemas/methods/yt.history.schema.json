@@ -1,39 +1,107 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "yt.history.schema.json",
-  "title": "yt.history RPC2 method contracts",
+  "type": "object",
   "definitions": {
-    "historyEntry": {
+    "videoRecord": {
       "type": "object",
-      "required": ["video_id", "seen_count", "picked", "last_seen_at", "expires_at"],
+      "required": [
+        "video_id",
+        "api_count",
+        "shown_count",
+        "first_seen_at",
+        "last_seen_at",
+        "expires_at",
+        "picked",
+        "watched_percent",
+        "blocked",
+        "last_action",
+        "last_weight",
+        "last_rules",
+        "dropped_count"
+      ],
       "additionalProperties": false,
       "properties": {
         "video_id": { "type": "string", "minLength": 1 },
-        "seen_count": { "type": "integer", "minimum": 0 },
-        "picked": { "type": "boolean" },
+        "title": { "type": "string", "default": "" },
+        "channel_name": { "type": "string", "default": "" },
+        "api_count": { "type": "integer", "minimum": 0 },
+        "shown_count": { "type": "integer", "minimum": 0 },
+        "first_seen_at": { "type": "integer", "minimum": 0 },
         "last_seen_at": { "type": "integer", "minimum": 0 },
-        "expires_at": { "type": "integer", "minimum": 0 }
+        "last_shown_at": { "type": "integer", "minimum": 0, "default": 0 },
+        "expires_at": { "type": "integer", "minimum": 0 },
+        "picked": { "type": "boolean" },
+        "picked_at": { "type": "integer", "minimum": 0, "default": 0 },
+        "watched_percent": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "watched_at": { "type": "integer", "minimum": 0, "default": 0 },
+        "blocked": { "type": "boolean" },
+        "blocked_at": { "type": "integer", "minimum": 0, "default": 0 },
+        "last_action": { "type": "string", "enum": ["kept", "boosted", "demoted", "dropped"] },
+        "last_weight": { "type": "number", "minimum": 10, "maximum": 300 },
+        "last_rules": { "type": "array", "items": { "type": "string" } },
+        "dropped_count": { "type": "integer", "minimum": 0 }
       }
     },
-    "recordImpressions.params": {
+    "queryState.params": {
       "type": "object",
-      "required": ["video_ids", "ttl_hours"],
+      "required": ["video_ids"],
       "additionalProperties": false,
       "properties": {
-        "video_ids": {
+        "video_ids": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "queryState.result": {
+      "type": "object",
+      "required": ["records"],
+      "additionalProperties": false,
+      "properties": {
+        "records": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/definitions/videoRecord" }
+        }
+      }
+    },
+    "recordBatch.params": {
+      "type": "object",
+      "required": ["records"],
+      "additionalProperties": false,
+      "properties": {
+        "records": {
           "type": "array",
-          "items": { "type": "string", "minLength": 1 }
+          "items": { "$ref": "#/definitions/videoRecord" }
         },
-        "ttl_hours": { "type": "integer", "minimum": 1, "maximum": 720 },
-        "now_ms": { "type": "integer", "minimum": 0 }
+        "ttl_hours": { "type": "integer", "minimum": 1, "maximum": 720, "default": 168 }
       }
     },
-    "recordImpressions.result": {
+    "recordBatch.result": {
       "type": "object",
-      "required": ["updated_count"],
+      "required": ["updated"],
       "additionalProperties": false,
       "properties": {
-        "updated_count": { "type": "integer", "minimum": 0 }
+        "updated": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "markShown.params": {
+      "type": "object",
+      "required": ["video_ids"],
+      "additionalProperties": false,
+      "properties": {
+        "video_ids": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "scope": { "type": "string", "enum": ["home", "watch_next", "search", "subscriptions"] },
+        "ttl_hours": { "type": "integer", "minimum": 1, "maximum": 720 }
+      }
+    },
+    "markShown.result": {
+      "type": "object",
+      "required": ["updated"],
+      "additionalProperties": false,
+      "properties": {
+        "updated": { "type": "integer", "minimum": 0 },
+        "shown_counts": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        }
       }
     },
     "markPicked.params": {
@@ -42,40 +110,141 @@
       "additionalProperties": false,
       "properties": {
         "video_id": { "type": "string", "minLength": 1 },
-        "ttl_hours": { "type": "integer", "minimum": 1, "maximum": 720 },
-        "now_ms": { "type": "integer", "minimum": 0 }
+        "ttl_hours": { "type": "integer", "minimum": 1, "maximum": 720 }
       }
     },
     "markPicked.result": {
       "type": "object",
-      "required": ["video_id", "picked"],
+      "required": ["video_id", "picked", "picked_at", "expires_at"],
+      "additionalProperties": false,
+      "properties": {
+        "video_id": { "type": "string" },
+        "picked": { "type": "boolean" },
+        "picked_at": { "type": "integer", "minimum": 0 },
+        "expires_at": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "markWatched.params": {
+      "type": "object",
+      "required": ["video_id", "watched_percent"],
       "additionalProperties": false,
       "properties": {
         "video_id": { "type": "string", "minLength": 1 },
-        "picked": { "type": "boolean" }
+        "watched_percent": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "ttl_hours": { "type": "integer", "minimum": 1, "maximum": 720 }
       }
     },
-    "queryState.params": {
+    "markWatched.result": {
       "type": "object",
-      "required": ["video_ids"],
+      "required": ["video_id", "watched_percent", "watched_at", "expires_at"],
       "additionalProperties": false,
       "properties": {
-        "video_ids": {
-          "type": "array",
-          "items": { "type": "string", "minLength": 1 }
+        "video_id": { "type": "string" },
+        "watched_percent": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "watched_at": { "type": "integer", "minimum": 0 },
+        "expires_at": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "markBlocked.params": {
+      "type": "object",
+      "required": ["video_id"],
+      "additionalProperties": false,
+      "properties": {
+        "video_id": { "type": "string", "minLength": 1 },
+        "blocked": { "type": "boolean", "default": true },
+        "ttl_hours": { "type": "integer", "minimum": 1, "maximum": 720 }
+      }
+    },
+    "markBlocked.result": {
+      "type": "object",
+      "required": ["video_id", "blocked", "blocked_at", "expires_at"],
+      "additionalProperties": false,
+      "properties": {
+        "video_id": { "type": "string" },
+        "blocked": { "type": "boolean" },
+        "blocked_at": { "type": "integer", "minimum": 0 },
+        "expires_at": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "listRecords.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "search": { "type": "string", "default": "" },
+        "filter": {
+          "type": "string",
+          "enum": ["all", "shown", "api_loaded", "picked", "watched", "blocked", "dropped"],
+          "default": "all"
         },
-        "now_ms": { "type": "integer", "minimum": 0 }
+        "sort": {
+          "type": "string",
+          "enum": ["last_seen_desc", "shown_desc", "api_desc", "dropped_desc"],
+          "default": "last_seen_desc"
+        },
+        "limit": { "type": "integer", "minimum": 1, "maximum": 500, "default": 200 },
+        "offset": { "type": "integer", "minimum": 0, "default": 0 }
       }
     },
-    "queryState.result": {
+    "listRecords.result": {
       "type": "object",
-      "required": ["entries"],
+      "required": ["total", "records"],
       "additionalProperties": false,
       "properties": {
-        "entries": {
-          "type": "object",
-          "additionalProperties": { "$ref": "#/definitions/historyEntry" }
+        "total": { "type": "integer", "minimum": 0 },
+        "records": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/videoRecord" }
         }
+      }
+    },
+    "clearRecords.params": {
+      "type": "object",
+      "required": ["mode"],
+      "additionalProperties": false,
+      "properties": {
+        "mode": { "type": "string", "enum": ["all", "expired", "single"] },
+        "video_id": { "type": "string", "minLength": 1 }
+      }
+    },
+    "clearRecords.result": {
+      "type": "object",
+      "required": ["removed"],
+      "additionalProperties": false,
+      "properties": {
+        "removed": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "exportImport.params": {
+      "type": "object",
+      "required": ["op"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "type": "string", "enum": ["export", "import"] },
+        "merge": { "type": "boolean", "default": true },
+        "data": {
+          "type": "object",
+          "required": ["records"],
+          "additionalProperties": false,
+          "properties": {
+            "version": { "type": "integer", "minimum": 1 },
+            "exported_at": { "type": "integer", "minimum": 0 },
+            "records": {
+              "type": "array",
+              "items": { "$ref": "#/definitions/videoRecord" }
+            }
+          }
+        }
+      }
+    },
+    "exportImport.result": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "records": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/videoRecord" }
+        },
+        "imported": { "type": "integer", "minimum": 0 }
       }
     },
     "pruneExpired.params": {
@@ -87,10 +256,10 @@
     },
     "pruneExpired.result": {
       "type": "object",
-      "required": ["pruned_count"],
+      "required": ["removed"],
       "additionalProperties": false,
       "properties": {
-        "pruned_count": { "type": "integer", "minimum": 0 }
+        "removed": { "type": "integer", "minimum": 0 }
       }
     }
   }

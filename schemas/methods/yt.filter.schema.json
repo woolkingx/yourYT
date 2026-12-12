@@ -1,145 +1,136 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "yt.filter.schema.json",
-  "title": "yt.filter RPC2 method contracts",
+  "type": "object",
   "definitions": {
-    "spamAudit": {
+    "decisionEntry": {
       "type": "object",
+      "required": ["index", "video_id", "title", "action", "weight", "reason"],
       "additionalProperties": false,
       "properties": {
-        "risk": { "type": "number", "minimum": 0, "maximum": 100 },
-        "title_bait": { "type": "number", "minimum": 0, "maximum": 100 },
-        "tag_stuffing": { "type": "number", "minimum": 0, "maximum": 100 },
-        "comment_skew": { "type": "number", "minimum": 0, "maximum": 100 },
-        "cluster_size": { "type": "integer", "minimum": 1 }
-      }
-    },
-    "rerankedEntry": {
-      "type": "object",
-      "required": ["original_index", "video_id", "original_rank", "new_rank", "rank_delta", "base_score", "rule_weight", "final_score"],
-      "additionalProperties": false,
-      "properties": {
-        "original_index": { "type": "integer", "minimum": 0 },
+        "index": { "type": "integer", "minimum": 0 },
         "video_id": { "type": "string", "minLength": 1 },
-        "original_rank": { "type": "integer", "minimum": 1 },
-        "new_rank": { "type": "integer", "minimum": 1 },
-        "rank_delta": { "type": "integer" },
-        "tier": { "type": "string", "enum": ["pin", "high", "mid", "low"] },
-        "pinned": { "type": "boolean" },
-        "base_score": { "type": "number", "minimum": 0, "maximum": 100 },
-        "rule_weight": { "type": "number", "minimum": 10, "maximum": 300 },
-        "mmr_penalty": { "type": "number", "minimum": 0, "maximum": 100 },
-        "final_score": { "type": "number", "minimum": 0 },
+        "title": { "type": "string" },
+        "channel_name": { "type": "string" },
+        "action": { "type": "string", "enum": ["kept", "boosted", "demoted", "dropped"] },
+        "weight": { "type": "number", "minimum": 10, "maximum": 300 },
+        "reason": { "type": "string", "minLength": 1 },
         "matched_rules": { "type": "array", "items": { "type": "string" } },
-        "spam_audit": { "$ref": "#/definitions/spamAudit" }
+        "base_score": { "type": "number" },
+        "rule_multiplier": { "type": "number" },
+        "mmr_penalty": { "type": "number" },
+        "final_score": { "type": "number" },
+        "spam_risk": { "type": "number" },
+        "original_rank": { "type": "integer", "minimum": 0 },
+        "new_rank": { "type": "integer", "minimum": 0 },
+        "api_count": { "type": "integer", "minimum": 0 },
+        "shown_count": { "type": "integer", "minimum": 0 }
       }
     },
-    "droppedEntry": {
+    "feedbackCandidate": {
       "type": "object",
-      "required": ["original_index", "video_id", "reason"],
+      "required": ["video_id", "feedback_type", "feedback_token", "reason"],
       "additionalProperties": false,
       "properties": {
-        "original_index": { "type": "integer", "minimum": 0 },
         "video_id": { "type": "string", "minLength": 1 },
-        "dropped_by_rule_id": { "type": ["string", "null"] },
-        "reason": { "type": "string" }
+        "channel_id": { "type": "string" },
+        "feedback_type": { "type": "string", "enum": ["not_interested", "dont_recommend_channel"] },
+        "feedback_token": { "type": "string", "minLength": 1 },
+        "reason": { "type": "string", "minLength": 1 }
       }
     },
     "evaluateBatch.params": {
       "type": "object",
-      "required": ["scope", "cards", "history_entries", "profile"],
+      "required": ["tab_id", "scope", "cards", "profile"],
       "additionalProperties": false,
       "properties": {
+        "tab_id": { "type": "integer" },
         "scope": { "type": "string", "enum": ["home", "watch_next", "search", "subscriptions"] },
-        "cards": {
-          "type": "array",
-          "items": { "$ref": "../video-card.schema.json" }
-        },
-        "history_entries": {
-          "type": "object",
-          "additionalProperties": { "$ref": "yt.history.schema.json#/definitions/historyEntry" }
-        },
+        "is_continuation": { "type": "boolean", "default": false },
+        "is_reload_command": { "type": "boolean", "default": false },
+        "cards": { "type": "array", "items": { "$ref": "../video-card.schema.json" } },
         "profile": { "$ref": "../filter-profile.schema.json" },
-        "raw_nodes_by_id": {
+        "history_records": {
           "type": "object",
-          "additionalProperties": { "type": "object" }
+          "additionalProperties": { "$ref": "yt.history.schema.json#/definitions/videoRecord" },
+          "default": {}
         },
-        "raw_nodes_by_index": {
-          "type": "array",
-          "items": { "type": "object" }
-        }
+        "now_ms": { "type": "integer", "minimum": 0 }
       }
     },
     "evaluateBatch.result": {
       "type": "object",
-      "required": ["kept_video_ids", "excluded_video_ids", "stats"],
+      "required": ["excluded_indices", "decisions", "history_records_delta", "feedback_candidates", "stats"],
       "additionalProperties": false,
       "properties": {
-        "kept_video_ids": {
+        "excluded_indices": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
+        "ranked_indices": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
+        "decisions": { "type": "array", "items": { "$ref": "#/definitions/decisionEntry" } },
+        "history_records_delta": {
           "type": "array",
-          "items": { "type": "string", "minLength": 1 }
+          "items": { "$ref": "yt.history.schema.json#/definitions/videoRecord" }
         },
-        "excluded_video_ids": {
-          "type": "array",
-          "items": { "type": "string", "minLength": 1 }
-        },
-        "excluded_indices": {
-          "type": "array",
-          "items": { "type": "integer", "minimum": 0 }
-        },
-        "ranked_indices": {
-          "type": "array",
-          "items": { "type": "integer", "minimum": 0 }
-        },
-        "reranked": {
-          "type": "array",
-          "items": { "$ref": "#/definitions/rerankedEntry" }
-        },
-        "dropped": {
-          "type": "array",
-          "items": { "$ref": "#/definitions/droppedEntry" }
-        },
-        "meta": {
+        "feedback_candidates": { "type": "array", "items": { "$ref": "#/definitions/feedbackCandidate" } },
+        "stats": { "$ref": "yt.ui.schema.json#/definitions/batchStats" }
+      }
+    },
+    "resetPage.params": {
+      "type": "object",
+      "required": ["tab_id"],
+      "additionalProperties": false,
+      "properties": {
+        "tab_id": { "type": "integer" }
+      }
+    },
+    "resetPage.result": {
+      "type": "object",
+      "required": ["reset"],
+      "additionalProperties": false,
+      "properties": {
+        "reset": { "type": "boolean" }
+      }
+    },
+    "exportState.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tab_id": { "type": "integer" }
+      }
+    },
+    "exportState.result": {
+      "type": "object",
+      "required": ["tabs"],
+      "additionalProperties": false,
+      "properties": {
+        "tabs": {
           "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "ranking_applied": { "type": "boolean" },
-            "pinned": { "type": "integer", "minimum": 0 },
-            "top5_avg_risk": { "type": "number", "minimum": 0, "maximum": 100 },
-            "top10_tag_entropy": { "type": "number", "minimum": 0 },
-            "elapsed_ms": { "type": "number", "minimum": 0 }
-          }
-        },
-        "outcomes": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": ["status", "reason"],
-            "additionalProperties": false,
-            "properties": {
-              "status": { "type": "string", "enum": ["kept", "duplicate", "history", "rules"] },
-              "reason": { "type": "string" },
-              "score": { "type": ["number", "null"] },
-              "rank_delta": { "type": ["integer", "null"] },
-              "spam_risk": { "type": ["number", "null"] },
-              "tier": { "type": ["string", "null"] },
-              "pinned": { "type": "boolean" },
-              "matched_rules": { "type": "array", "items": { "type": "string" } }
-            }
-          }
-        },
-        "stats": {
-          "type": "object",
-          "required": ["total", "kept", "excluded_duplicate", "excluded_history", "excluded_rules"],
-          "additionalProperties": false,
-          "properties": {
-            "total": { "type": "integer", "minimum": 0 },
-            "kept": { "type": "integer", "minimum": 0 },
-            "excluded_duplicate": { "type": "integer", "minimum": 0 },
-            "excluded_history": { "type": "integer", "minimum": 0 },
-            "excluded_rules": { "type": "integer", "minimum": 0 }
+          "additionalProperties": {
+            "type": "array",
+            "items": { "type": "string" }
           }
         }
+      }
+    },
+    "hydrateState.params": {
+      "type": "object",
+      "required": ["tabs"],
+      "additionalProperties": false,
+      "properties": {
+        "tabs": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    },
+    "hydrateState.result": {
+      "type": "object",
+      "required": ["hydrated"],
+      "additionalProperties": false,
+      "properties": {
+        "hydrated": { "type": "integer", "minimum": 0 }
       }
     }
   }

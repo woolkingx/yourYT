@@ -127,19 +127,27 @@ export function validateSchema(
       errors.push({ path, message: `String length must be >= ${schema.minLength}` });
     }
     if (typeof schema.pattern === 'string') {
-      const re = new RegExp(schema.pattern);
-      if (!re.test(value)) {
-        errors.push({ path, message: `String does not match pattern ${schema.pattern}` });
+      try {
+        const re = new RegExp(schema.pattern);
+        if (!re.test(value)) {
+          errors.push({ path, message: `String does not match pattern ${schema.pattern}` });
+        }
+      } catch (err) {
+        errors.push({ path, message: `Invalid schema regex pattern "${schema.pattern}": ${err?.message || err}` });
       }
     }
   }
 
   if (typeof value === 'number') {
-    if (typeof schema.minimum === 'number' && value < schema.minimum) {
-      errors.push({ path, message: `Number must be >= ${schema.minimum}` });
-    }
-    if (typeof schema.maximum === 'number' && value > schema.maximum) {
-      errors.push({ path, message: `Number must be <= ${schema.maximum}` });
+    if (!Number.isFinite(value)) {
+      errors.push({ path, message: 'Number must be finite' });
+    } else {
+      if (typeof schema.minimum === 'number' && value < schema.minimum) {
+        errors.push({ path, message: `Number must be >= ${schema.minimum}` });
+      }
+      if (typeof schema.maximum === 'number' && value > schema.maximum) {
+        errors.push({ path, message: `Number must be <= ${schema.maximum}` });
+      }
     }
   }
 
@@ -219,6 +227,14 @@ export function applySchemaDefaults(schema, value, schemaMap = new Map(), rootSc
         result[key] = applySchemaDefaults(propSchema, result[key], schemaMap, rootSchema);
       }
     }
+    if (schema.additionalProperties && typeof schema.additionalProperties === 'object') {
+      const addSchema = /** @type {Record<string, unknown>} */ (schema.additionalProperties);
+      for (const key of Object.keys(result)) {
+        if (!(key in props) && result[key] !== undefined) {
+          result[key] = applySchemaDefaults(addSchema, result[key], schemaMap, rootSchema);
+        }
+      }
+    }
     return result;
   }
 
@@ -242,11 +258,6 @@ export function createSchemaRegistry(schemas) {
       map.set(s.$id, s);
       const base = s.$id.split('/').pop();
       if (base && base !== s.$id) map.set(base, s);
-      // Also index by kebab-case filename alias (e.g. yt.video_card.schema.json -> video-card.schema.json)
-      const alias = s.$id.replace(/^yt\./, '').replace(/_/g, '-');
-      if (alias !== s.$id) {
-        map.set(alias, s);
-      }
     }
   }
   return map;

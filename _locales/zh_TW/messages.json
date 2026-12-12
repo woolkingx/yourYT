@@ -6,5 +6,841 @@
   "extDesc": {
     "message": "透過統一 Rule Base 與 100 分加權重排，在渲染前過濾並智慧排序 YouTube 推薦影片。",
     "description": "Extension description"
+  },
+  "loading_panel": {
+    "message": "正在載入設定與本頁狀態..."
+  },
+  "loading_options": {
+    "message": "正在載入設定..."
+  },
+  "load_failed": {
+    "message": "載入失敗：$MSG$",
+    "placeholders": {
+      "msg": {
+        "content": "$1"
+      }
+    }
+  },
+  "unknown_error": {
+    "message": "未知錯誤"
+  },
+  "retry": {
+    "message": "重試"
+  },
+  "perm_missing": {
+    "message": "尚未授權 YouTube 網站權限"
+  },
+  "perm_grant": {
+    "message": "立即授權"
+  },
+  "perm_granted_hint": {
+    "message": "已授權 YouTube 權限，請重新整理頁面"
+  },
+  "perm_denied_hint": {
+    "message": "未取得 YouTube 權限"
+  },
+  "perm_failed_hint": {
+    "message": "授權失敗：$MSG$",
+    "placeholders": {
+      "msg": {
+        "content": "$1"
+      }
+    }
+  },
+  "enabled": {
+    "message": "啟用中"
+  },
+  "paused": {
+    "message": "已暫停"
+  },
+  "current_profile": {
+    "message": "目前規則組"
+  },
+  "page_stats": {
+    "message": "本頁過濾統計"
+  },
+  "idle": {
+    "message": "待機中"
+  },
+  "retention": {
+    "message": "保留率 $PCT$",
+    "placeholders": {
+      "pct": {
+        "content": "$1"
+      }
+    }
+  },
+  "stat_total": {
+    "message": "總計"
+  },
+  "stat_kept": {
+    "message": "保留"
+  },
+  "stat_dedup": {
+    "message": "去重"
+  },
+  "stat_cooldown": {
+    "message": "冷卻"
+  },
+  "stat_excluded": {
+    "message": "排除"
+  },
+  "stat_refill": {
+    "message": "批數"
+  },
+  "stats_empty_hint": {
+    "message": "尚未攔截到本頁清單（請開啟或重新整理 YouTube 頁面）。"
+  },
+  "stats_applied_hint": {
+    "message": "目前套用 $NAME$（$SCOPE$）",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "scope": {
+        "content": "$2"
+      }
+    }
+  },
+  "saved_instant_hint": {
+    "message": "已即時儲存（重新整理頁面生效）"
+  },
+  "save_failed": {
+    "message": "儲存失敗：$MSG$",
+    "placeholders": {
+      "msg": {
+        "content": "$1"
+      }
+    }
+  },
+  "switch_failed": {
+    "message": "切換失敗：$MSG$",
+    "placeholders": {
+      "msg": {
+        "content": "$1"
+      }
+    }
+  },
+  "profile_switch_failed": {
+    "message": "切換規則組失敗：$MSG$",
+    "placeholders": {
+      "msg": {
+        "content": "$1"
+      }
+    }
+  },
+  "scopes_title": {
+    "message": "作用範圍"
+  },
+  "scope_home": {
+    "message": "首頁"
+  },
+  "scope_watch": {
+    "message": "右側推薦"
+  },
+  "scope_search": {
+    "message": "搜尋"
+  },
+  "scope_subs": {
+    "message": "訂閱頁"
+  },
+  "quick_filters": {
+    "message": "快速過濾開關"
+  },
+  "hide_shorts": {
+    "message": "隱藏 Shorts"
+  },
+  "hide_ads": {
+    "message": "隱藏廣告"
+  },
+  "hide_mix": {
+    "message": "隱藏合輯 Mix"
+  },
+  "hide_live": {
+    "message": "隱藏直播"
+  },
+  "hide_members": {
+    "message": "隱藏會員專屬"
+  },
+  "ranking_quick_toggle": {
+    "message": "100 分智慧重排"
+  },
+  "more_settings": {
+    "message": "更多設定"
+  },
+  "more_settings_hint": {
+    "message": "規則與進階選項 ›"
+  },
+  "options_page_title": {
+    "message": "yourYT — 統一規則表與 100 分重排設定"
+  },
+  "options_header": {
+    "message": "yourYT 管理中心"
+  },
+  "tab_overview": {
+    "message": "統一規則表"
+  },
+  "tab_filters": {
+    "message": "基礎與環境設定"
+  },
+  "tab_debug": {
+    "message": "Debug 診斷"
+  },
+  "tab_history": {
+    "message": "觀看與歷史記錄"
+  },
+  "profile_mgmt": {
+    "message": "Profile 管理"
+  },
+  "new_profile": {
+    "message": "新增 Profile"
+  },
+  "export_json": {
+    "message": "匯出 JSON"
+  },
+  "import_json": {
+    "message": "匯入 JSON"
+  },
+  "default_rules_title": {
+    "message": "預設動態規則（$COUNT$ 條）",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "custom_rules_title": {
+    "message": "自訂規則（$COUNT$ 條）",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "custom_rules_empty": {
+    "message": "尚未新增自訂規則，可直接在第一列新增。"
+  },
+  "btn_add_rule": {
+    "message": "新增規則"
+  },
+  "btn_reset_defaults": {
+    "message": "還原預設規則"
+  },
+  "btn_apply": {
+    "message": "應用"
+  },
+  "btn_edit": {
+    "message": "編輯"
+  },
+  "btn_delete": {
+    "message": "刪除"
+  },
+  "btn_cancel": {
+    "message": "取消"
+  },
+  "btn_reset_one": {
+    "message": "還原"
+  },
+  "search_rules_ph": {
+    "message": "搜尋自訂規則..."
+  },
+  "filter_action_all": {
+    "message": "全部動作"
+  },
+  "col_switch": {
+    "message": "啟用"
+  },
+  "col_field": {
+    "message": "欄位"
+  },
+  "col_op": {
+    "message": "邏輯"
+  },
+  "col_value": {
+    "message": "數值 / 條件"
+  },
+  "col_action": {
+    "message": "動作"
+  },
+  "col_weight": {
+    "message": "加權 %"
+  },
+  "col_ctrl": {
+    "message": "控制"
+  },
+  "f_is_short": {
+    "message": "Shorts 短片"
+  },
+  "f_is_ad": {
+    "message": "廣告"
+  },
+  "f_is_mix": {
+    "message": "合輯 Mix"
+  },
+  "f_is_live": {
+    "message": "直播"
+  },
+  "f_is_members_only": {
+    "message": "會員專屬"
+  },
+  "f_is_subscribed": {
+    "message": "已訂閱頻道"
+  },
+  "f_watched_percent": {
+    "message": "已看進度 (%)"
+  },
+  "f_views": {
+    "message": "觀看數"
+  },
+  "f_duration_sec": {
+    "message": "片長 (秒)"
+  },
+  "f_age_hours": {
+    "message": "發布距今 (小時)"
+  },
+  "f_history_shown": {
+    "message": "畫面顯示次數 (shown)"
+  },
+  "f_history_api_loaded": {
+    "message": "API 收到次數 (api)"
+  },
+  "f_history_picked": {
+    "message": "已點擊開啟 (picked)"
+  },
+  "f_history_watched": {
+    "message": "歷史觀看進度 (%)"
+  },
+  "f_history_blocked": {
+    "message": "已封鎖回饋 (blocked)"
+  },
+  "f_history_last_action": {
+    "message": "上次處理動作"
+  },
+  "f_history_dropped_count": {
+    "message": "累計排除次數"
+  },
+  "f_base_score": {
+    "message": "基礎分 (0-100)"
+  },
+  "f_spam_risk": {
+    "message": "風控總分 (0-100)"
+  },
+  "f_spam_cluster_size": {
+    "message": "協同洗版頻道數"
+  },
+  "f_spam_tag_stuffing": {
+    "message": "標籤堆砌 (0-100)"
+  },
+  "f_spam_comment_skew": {
+    "message": "互動偏態 (0-100)"
+  },
+  "f_title": {
+    "message": "標題"
+  },
+  "f_channel": {
+    "message": "頻道"
+  },
+  "f_any": {
+    "message": "任意文字"
+  },
+  "f_tag": {
+    "message": "標籤"
+  },
+  "f_video_id": {
+    "message": "影片 ID"
+  },
+  "op_is": {
+    "message": "是 (=)"
+  },
+  "op_is_not": {
+    "message": "不是 (≠)"
+  },
+  "op_contains": {
+    "message": "包含"
+  },
+  "op_not_contains": {
+    "message": "不包含"
+  },
+  "op_gte": {
+    "message": "≥"
+  },
+  "op_gt": {
+    "message": ">"
+  },
+  "op_lte": {
+    "message": "≤"
+  },
+  "op_lt": {
+    "message": "<"
+  },
+  "op_progressive": {
+    "message": "遞減 (每多1次)"
+  },
+  "op_regex": {
+    "message": "正則 (進階)"
+  },
+  "act_drop": {
+    "message": "移除 (Drop)"
+  },
+  "act_boost": {
+    "message": "加權 (Boost)"
+  },
+  "act_demote": {
+    "message": "降權 (Demote)"
+  },
+  "hist_title": {
+    "message": "持久影片記憶庫（VideoRecord）"
+  },
+  "hist_search_ph": {
+    "message": "搜尋 Video ID、標題或頻道..."
+  },
+  "hist_filter_all": {
+    "message": "全部狀態"
+  },
+  "hist_filter_shown": {
+    "message": "曾在畫面顯示"
+  },
+  "hist_filter_api": {
+    "message": "API 曾收到"
+  },
+  "hist_filter_picked": {
+    "message": "已點擊開啟"
+  },
+  "hist_filter_watched": {
+    "message": "已觀看"
+  },
+  "hist_filter_blocked": {
+    "message": "已封鎖"
+  },
+  "hist_filter_dropped": {
+    "message": "曾被排除"
+  },
+  "hist_col_id": {
+    "message": "Video ID"
+  },
+  "hist_col_title": {
+    "message": "標題 / 頻道"
+  },
+  "hist_col_counts": {
+    "message": "畫面 / API / 排除"
+  },
+  "hist_col_state": {
+    "message": "狀態 (點擊/觀看/封鎖)"
+  },
+  "hist_col_last": {
+    "message": "上次結果 / 更新時間"
+  },
+  "hist_col_ctrl": {
+    "message": "操作"
+  },
+  "hist_empty": {
+    "message": "目前沒有持久歷史記錄。"
+  },
+  "hist_clear_expired": {
+    "message": "清除過期"
+  },
+  "hist_clear_all": {
+    "message": "全部清除"
+  },
+  "hist_export": {
+    "message": "匯出歷史 JSON"
+  },
+  "hist_import": {
+    "message": "匯入歷史 JSON"
+  },
+  "hist_confirm_clear": {
+    "message": "確定要清除所有影片歷史記錄嗎？此動作無法復原。"
+  },
+  "hist_total_count": {
+    "message": "共 $COUNT$ 筆記錄",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "bool_true": {
+    "message": "是 (true)"
+  },
+  "bool_false": {
+    "message": "否 (false)"
+  },
+  "add_val_ph": {
+    "message": "輸入條件值（多詞可用 | 分隔）"
+  },
+  "ranking_title": {
+    "message": "100 分加權重排引擎（100 分 = 100%）"
+  },
+  "ranking_enabled": {
+    "message": "啟用 100 分加權重排"
+  },
+  "ranking_scopes": {
+    "message": "重排作用範圍"
+  },
+  "weights_title": {
+    "message": "5 維客觀基礎權重（合計自動歸一至 100%）"
+  },
+  "weights_total": {
+    "message": "目前總和：$TOTAL$%",
+    "placeholders": {
+      "total": {
+        "content": "$1"
+      }
+    }
+  },
+  "btn_normalize_100": {
+    "message": "配平為 100%"
+  },
+  "w_views": {
+    "message": "累積觀看"
+  },
+  "w_velocity": {
+    "message": "年齡校正增速"
+  },
+  "w_engagement": {
+    "message": "互動品質（有讚數時啟用）"
+  },
+  "w_recency": {
+    "message": "新鮮度半衰期"
+  },
+  "w_duration": {
+    "message": "時長甜區效用"
+  },
+  "param_half_life": {
+    "message": "新鮮度半衰期 (小時)"
+  },
+  "param_mmr": {
+    "message": "MMR 相關性比重 (%)"
+  },
+  "param_max_ch": {
+    "message": "同頻道連續上限"
+  },
+  "param_dur_min": {
+    "message": "甜區最短 (秒)"
+  },
+  "param_dur_max": {
+    "message": "甜區最長 (秒)"
+  },
+  "history_scroll_title": {
+    "message": "冷卻快取、滾動保底與回饋"
+  },
+  "history_enabled": {
+    "message": "啟用滑動視窗快取"
+  },
+  "history_ttl": {
+    "message": "TTL (小時)"
+  },
+  "scroll_floor_enabled": {
+    "message": "啟用原生滾動畫面保底"
+  },
+  "scroll_floor_min": {
+    "message": "單屏最少卡片數"
+  },
+  "scroll_floor_max": {
+    "message": "最多連續自動觸發"
+  },
+  "fb_enabled": {
+    "message": "啟用低頻負回饋"
+  },
+  "fb_block": {
+    "message": "封鎖頻道時回傳"
+  },
+  "fb_rules": {
+    "message": "命中內容規則時回傳"
+  },
+  "debug_stats_title": {
+    "message": "本頁過濾統計（來源分頁：$SCOPE$）",
+    "placeholders": {
+      "scope": {
+        "content": "$1"
+      }
+    }
+  },
+  "debug_logs_title": {
+    "message": "系統 Logger 訊息（[yourYT]）"
+  },
+  "btn_refresh": {
+    "message": "重新整理"
+  },
+  "btn_clear": {
+    "message": "清空"
+  },
+  "btn_copy_json": {
+    "message": "複製 JSON"
+  },
+  "debug_entries_title": {
+    "message": "本次工作階段攔截明細（關閉 Firefox 自動清空）"
+  },
+  "col_dbg_rank": {
+    "message": "順位"
+  },
+  "col_dbg_id": {
+    "message": "影片 ID"
+  },
+  "col_dbg_title": {
+    "message": "標題"
+  },
+  "col_dbg_weight_score": {
+    "message": "加權 / 分數"
+  },
+  "col_dbg_rules": {
+    "message": "命中規則"
+  },
+  "dbg_act_keep": {
+    "message": "保留"
+  },
+  "dbg_act_dedup": {
+    "message": "去重"
+  },
+  "dbg_reason_dedup": {
+    "message": "同頁重複"
+  },
+  "debug_empty": {
+    "message": "目前尚無攔截記錄。"
+  },
+  "no_logs": {
+    "message": "(尚無系統日誌)"
+  },
+  "theme_auto": {
+    "message": "主題：系統"
+  },
+  "theme_dark": {
+    "message": "主題：深色"
+  },
+  "theme_light": {
+    "message": "主題：淺色"
+  },
+  "theme_youtube": {
+    "message": "主題：YouTube"
+  },
+  "conflict_count": {
+    "message": "⚠ $COUNT$ 條衝突",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "conflict_duplicate": {
+    "message": "重複規則（加權會重複疊乘）"
+  },
+  "conflict_conflict": {
+    "message": "動作衝突（同條件互斥）"
+  },
+  "conflict_contradiction": {
+    "message": "邏輯矛盾（可能全數過濾）"
+  },
+  "conflict_shadowed": {
+    "message": "已被硬移除規則遮蔽（不會生效）"
+  },
+  "rule_note_hint": {
+    "message": "備註：文字條件可用 | 分隔多詞（免寫正則）；加權 100% 為基準（加權 101–300%、降權 10–99%）。"
+  },
+  "err_empty_value": {
+    "message": "數值／條件不可為空"
+  },
+  "err_text_too_long": {
+    "message": "輸入文字過長（上限 $MAX$ 字元）",
+    "placeholders": {
+      "max": {
+        "content": "$1"
+      }
+    }
+  },
+  "err_empty_pipe_term": {
+    "message": "多詞分隔符 | 不可留空（請避免開頭／結尾或連續 ||）"
+  },
+  "err_invalid_video_id": {
+    "message": "影片 ID 不可包含空白字元"
+  },
+  "err_invalid_number": {
+    "message": "請輸入有效數字"
+  },
+  "err_must_be_integer": {
+    "message": "此欄位必須為整數（範圍 $MIN$ ～ $MAX$）",
+    "placeholders": {
+      "min": {
+        "content": "$1"
+      },
+      "max": {
+        "content": "$2"
+      }
+    }
+  },
+  "err_out_of_range": {
+    "message": "數值超出允許範圍（需介於 $MIN$ ～ $MAX$）",
+    "placeholders": {
+      "min": {
+        "content": "$1"
+      },
+      "max": {
+        "content": "$2"
+      }
+    }
+  },
+  "err_invalid_bool": {
+    "message": "此欄位僅支援布林值（是／否）"
+  },
+  "err_invalid_op": {
+    "message": "邏輯運算子與此欄位型別不相容"
+  },
+  "err_progressive_action_invalid": {
+    "message": "「遞減」邏輯僅適用於加權（Boost）或降權（Demote）動作"
+  },
+  "err_invalid_weight": {
+    "message": "請輸入有效的加權百分比"
+  },
+  "err_boost_weight_range": {
+    "message": "加權（Boost）必須介於 $MIN$% ～ $MAX$%",
+    "placeholders": {
+      "min": {
+        "content": "$1"
+      },
+      "max": {
+        "content": "$2"
+      }
+    }
+  },
+  "err_demote_weight_range": {
+    "message": "降權（Demote）必須介於 $MIN$% ～ $MAX$%",
+    "placeholders": {
+      "min": {
+        "content": "$1"
+      },
+      "max": {
+        "content": "$2"
+      }
+    }
+  },
+  "err_duplicate_rule": {
+    "message": "已存在完全相同的規則，請勿重複加入"
+  },
+  "err_weights_zero_sum": {
+    "message": "5 維基礎權重不可全部為 0%"
+  },
+  "err_dur_sweet_order": {
+    "message": "甜區最短片長必須小於最長片長"
+  },
+  "err_sys_range": {
+    "message": "「$LABEL$」超出範圍（需介於 $MIN$ ～ $MAX$）",
+    "placeholders": {
+      "label": {
+        "content": "$1"
+      },
+      "min": {
+        "content": "$2"
+      },
+      "max": {
+        "content": "$3"
+      }
+    }
+  },
+  "msg_saved": {
+    "message": "✓ 已套用儲存"
+  },
+  "msg_imported": {
+    "message": "✓ 已匯入設定檔"
+  },
+  "msg_exported": {
+    "message": "已匯出 Profile 設定檔"
+  },
+  "msg_cleared_debug": {
+    "message": "✓ 已清空本次工作階段 Debug 記錄"
+  },
+  "msg_copied_json": {
+    "message": "已複製 Debug JSON 至剪貼簿"
+  },
+  "msg_rule_added": {
+    "message": "✓ 已新增並套用規則"
+  },
+  "msg_rule_updated": {
+    "message": "✓ 已更新並套用"
+  },
+  "msg_rule_deleted": {
+    "message": "✓ 已刪除並套用"
+  },
+  "msg_defaults_restored": {
+    "message": "✓ 已還原預設動態規則"
+  },
+  "msg_draft_reset": {
+    "message": "已載入出廠預設值（按「應用」儲存）"
+  },
+  "msg_weights_normalized": {
+    "message": "✓ 5 維權重已配平為 100%"
+  },
+  "msg_regex_syntax_err": {
+    "message": "語法錯誤：$MSG$",
+    "placeholders": {
+      "msg": {
+        "content": "$1"
+      }
+    }
+  },
+  "msg_profile_switched": {
+    "message": "已切換 Profile"
+  },
+  "msg_profile_created": {
+    "message": "已建立並切換至 $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "msg_resumed": {
+    "message": "已恢復過濾（重新整理頁面生效）"
+  },
+  "msg_paused": {
+    "message": "已暫停過濾"
+  },
+  "prompt_new_profile": {
+    "message": "請輸入新 Profile 名稱："
+  },
+  "default_new_profile_name": {
+    "message": "自訂規則組"
+  },
+  "err_no_profiles_json": {
+    "message": "JSON 檔案中找不到有效的規則組"
+  },
+  "hist_no_title": {
+    "message": "（尚未快取標題）"
+  },
+  "hist_badge_picked": {
+    "message": "已點擊"
+  },
+  "hist_badge_watched": {
+    "message": "已看 $PCT$%",
+    "placeholders": {
+      "pct": {
+        "content": "$1"
+      }
+    }
+  },
+  "hist_badge_blocked": {
+    "message": "已封鎖"
+  },
+  "msg_hist_pruned": {
+    "message": "已清除 $COUNT$ 筆過期記錄",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "msg_hist_cleared": {
+    "message": "已清空 $COUNT$ 筆歷史記錄",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "msg_hist_imported": {
+    "message": "已匯入 $COUNT$ 筆歷史記錄",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   }
 }

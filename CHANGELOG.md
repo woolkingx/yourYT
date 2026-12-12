@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.1] - 2026-12-12
+
+### Architecture Compliance, Dual-Counter History & MV2 Hardening
+- **Isomorphic `domain.object.tree` + Strict ES Class Encapsulation (`src/yt/`)**: Refactored horizontal layers into 6 canonical 1:1 `src/yt/<node>/` modules (`adapter`, `history`, `profile`, `filter`, `feedback`, `ui`), standardized every stateful domain object (`YtAdapter`, `YtHistory`, `YtProfile`, `PageDedupTracker`, `RuleTableEvaluator`, `YtFilter`, `YtFeedback`, `YtUi`) and `IdbHistoryStore` as pure ES `class` definitions with `#private` fields, removed shadow mutable state and compatibility shims from `background.mjs`, and enforced 100% 33-method `rpc2` schema parity (`gate-schemas.mjs --strict-contracts`, `gate-imports.mjs --strict-topology`).
+- **Dual-Counter Persistent `VideoRecord` History & Tab 4 History UI**: Separated API/HTML receipt counting (`api_count` with zero-shift `api_count + 1` and TTL renewal on every non-ad received ID) from genuine viewport screen display (`shown_count` via `IntersectionObserver >= 50%` + dwell), restored IndexedDB `DB_VERSION = 2` / `STORE_NAME = 'videos'` for seamless `v0.3.0` store upgrades with single-transaction atomic `updateMany` and `expires_at` index pruning, added persistent **History** inspection tab (search, state filters, single/all clear, JSON export/import), fixed Debug tab shadowing when Options activates, and enforced Popup "More Settings" `window.close()`.
+- **Pure 3-Action Rule Base Removal of `pin` / `soft`**: Removed `pin`, `Pin Shield`, and hidden `soft: true` overrides (`drop` / `boost` / `demote` only) with automatic pre-v0.3.1 legacy migration (`pin` → `boost`).
+- **Standard WebExtensions `_locales` Single Source of Truth**: Moved all 230 UI translation keys (232 entries total) from hardcoded JS objects into `_locales/{en,zh_TW}/messages.json` using standard `$VAR$` placeholders, driven by an encapsulated `I18nService` loader (`auto` native resolution + on-demand catalog load) and verified by `gate-package.mjs`.
+- **Firefox MV2 Runtime Hardening**: Added missing `"alarms"` permission for periodic pruning/feedback flushing, added full-bleed high-contrast `icons/icon.svg` across `16/48/96/128` + `browser_action.default_icon`, eliminated `net-interceptor.mjs` `requestLanguages` leaks on unmatched/cancelled requests, enforced a strict Content Script RPC2 method allowlist in `background.mjs`, parallelized startup schema loading (`Promise.all`), and fixed YouTube Polymer late `<video>` progress attachment and recycled SPA card observation in `isolated-world.mjs`.
+
 ## [0.3.0] - 2026-12-11
 
 ### Firefox MV2 Controllability Baseline & Unified 100-Point Re-ranking

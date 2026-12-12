@@ -1,9 +1,15 @@
 {
   "manifest_version": 2,
   "name": "__MSG_extName__",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "default_locale": "en",
   "description": "__MSG_extDesc__",
+  "icons": {
+    "16": "icons/icon.svg",
+    "48": "icons/icon.svg",
+    "96": "icons/icon.svg",
+    "128": "icons/icon.svg"
+  },
   "browser_specific_settings": {
     "gecko": {
       "id": "youryt@woolkingx.local",
@@ -11,6 +17,7 @@
     }
   },
   "permissions": [
+    "alarms",
     "storage",
     "tabs",
     "webRequest",
@@ -23,6 +30,7 @@
     "persistent": true
   },
   "browser_action": {
+    "default_icon": "icons/icon.svg",
     "default_popup": "src/extension/panel.html",
     "default_title": "__MSG_extName__"
   },
@@ -40,7 +48,9 @@
   ],
   "web_accessible_resources": [
     "src/extension/isolated-world.mjs",
-    "src/core/logger.mjs"
+    "src/core/logger.mjs",
+    "src/core/rpc2.mjs",
+    "src/core/schema-validator.mjs"
   ],
   "content_security_policy": "script-src 'self'; object-src 'self'"
 }

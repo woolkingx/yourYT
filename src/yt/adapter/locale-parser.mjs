@@ -291,6 +291,9 @@ function parseLocalizedNumber(rawNum, groupSep, decimalSep) {
 
   if (decimalSep === ',') {
     s = s.replace(/,/g, '.');
+  } else if (/^\d+,\d{1,2}$/.test(s)) {
+    // Mixed-locale decimal comma with compact suffix (e.g. "1,5M views")
+    s = s.replace(',', '.');
   } else {
     s = s.replace(/,/g, '');
   }
@@ -370,9 +373,13 @@ export function parseRelativeAgeHoursWithLocale(text, locale = 'en') {
   return null;
 }
 
+const ALLOWED_VIEW_PREFIX_RE = /^(?:views?|watched|watching|觀看次數|观看次数|觀看|观看|再生回数|視聴回数|조회수|조회)\s*[:：]?$/i;
+const VIEW_NOUN_TAIL_RE = /^(?:[\s·.,]*(?:(?:de|di|des)\s+)?(?:views?|view|watched|watching|次觀看|觀看次數|次|觀看|观看|次观看|回視聴|視聴回数|視聴|再生回数|再生|회|vistas|vista|vues|vue|aufrufe|visualizzazioni|visualizações|visualizacoes|просмотр[а-я]*|lượt xem|ครั้ง|kali|tonton|tayangan|दर्शक|व्यूज़|مشاهدة|مشاهدات)(?:\b|$|\s|·))/i;
+
 /**
  * Parse YouTube localized view count text into an integer using BCP-47 `locale` CLDR tables.
- * Rejects absolute dates, episode ratios, and relative time strings so temporal tokens never pollute `views`.
+ * Rejects absolute dates, episode ratios, relative times, channel names ("3Blue1Brown", "Channel 5"),
+ * and resolution labels ("4K HDR", "4K") (`[F-06]`).
  * @param {string} text
  * @param {string} [locale]
  * @returns {number | null}
@@ -390,14 +397,37 @@ export function parseViewsWithLocale(text, locale = 'en') {
   const numMatch = cleaned.match(/\d+(?:[.,\s]\d{3})*(?:[.,]\d+)?|\d+(?:[.,]\d+)?/);
   if (!numMatch || numMatch.index === undefined) return null;
 
+  const prefix = cleaned.slice(0, numMatch.index).trim();
+  if (prefix && !ALLOWED_VIEW_PREFIX_RE.test(prefix)) {
+    return null;
+  }
+
   const num = parseLocalizedNumber(numMatch[0], table.groupSep, table.decimalSep);
   if (num === null) return null;
 
-  const tail = cleaned.slice(numMatch.index + numMatch[0].length).trimStart().toLowerCase();
+  const rawTail = cleaned.slice(numMatch.index + numMatch[0].length);
+  const tail = rawTail.trimStart().toLowerCase();
+
   for (const [unitToken, multiplier] of table.compactUnits) {
     if (matchesLeadingUnit(tail, unitToken)) {
+      const afterUnit = tail.slice(unitToken.length).trimStart();
+      if (afterUnit && !VIEW_NOUN_TAIL_RE.test(afterUnit)) {
+        return null;
+      }
+      // Guard bare resolution strings like "4K" / "8K" / "2K" without a view noun
+      if (!afterUnit && unitToken === 'k' && (num === 2 || num === 4 || num === 8)) {
+        return null;
+      }
       return Math.round(num * multiplier);
     }
   }
-  return Math.round(num);
+
+  // Without compact unit: accept only pure numeric view count (empty tail & prefix) OR explicit view noun
+  if (tail === '') {
+    return Math.round(num);
+  }
+  if (VIEW_NOUN_TAIL_RE.test(rawTail)) {
+    return Math.round(num);
+  }
+  return null;
 }

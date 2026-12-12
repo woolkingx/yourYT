@@ -31,6 +31,8 @@
   --select-bg: #ffffff;
   --switch-track: rgba(15, 23, 42, 0.16);
   --switch-thumb: #ffffff;
+  --switch-knob: #ffffff;
+  --on-accent: #ffffff;
   --btn-bg: linear-gradient(180deg, #ffffff, #f8fafc);
   --btn-bg-hover: linear-gradient(180deg, #f8fafc, #f1f5f9);
   --c-kept: #059669;
@@ -71,6 +73,8 @@
     --select-bg: #171a21;
     --switch-track: rgba(255, 255, 255, 0.12);
     --switch-thumb: #a1a1aa;
+    --switch-knob: #ffffff;
+    --on-accent: #ffffff;
     --btn-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.03));
     --btn-bg-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.05));
     --c-kept: #34d399;
@@ -111,6 +115,8 @@
   --select-bg: #171a21;
   --switch-track: rgba(255, 255, 255, 0.12);
   --switch-thumb: #a1a1aa;
+  --switch-knob: #ffffff;
+  --on-accent: #ffffff;
   --btn-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.03));
   --btn-bg-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.05));
   --c-kept: #34d399;
@@ -150,6 +156,8 @@
   --select-bg: #212121;
   --switch-track: rgba(255, 255, 255, 0.18);
   --switch-thumb: #cccccc;
+  --switch-knob: #ffffff;
+  --on-accent: #ffffff;
   --btn-bg: #272727;
   --btn-bg-hover: #3f3f3f;
   --c-kept: #7ee787;

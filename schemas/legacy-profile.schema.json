@@ -1,0 +1,68 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "legacy-profile.schema.json",
+  "description": "Isolated pre-v0.4 legacy FilterProfile contract accepted solely by yt.profile.legacyImport / migration routines.",
+  "type": "object",
+  "additionalProperties": true,
+  "definitions": {
+    "legacyRuleEntry": {
+      "type": "object",
+      "required": ["id", "enabled", "source", "field", "op", "value", "action"],
+      "additionalProperties": true,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "enabled": { "type": "boolean" },
+        "source": { "type": "string", "enum": ["default", "custom"] },
+        "field": {
+          "type": "string",
+          "enum": [
+            "is_short",
+            "is_ad",
+            "is_mix",
+            "is_live",
+            "is_members_only",
+            "is_subscribed",
+            "watched_percent",
+            "views",
+            "duration_sec",
+            "age_hours",
+            "history.loaded",
+            "history.shown",
+            "history.api_loaded",
+            "history.picked",
+            "base_score",
+            "spam.risk",
+            "spam.title_bait",
+            "spam.cluster_size",
+            "spam.tag_stuffing",
+            "spam.comment_skew",
+            "title",
+            "channel",
+            "any",
+            "tag",
+            "video_id"
+          ]
+        },
+        "op": {
+          "type": "string",
+          "enum": ["is", "is_not", "contains", "not_contains", "gte", "gt", "lte", "lt", "progressive", "regex"]
+        },
+        "value": { "type": ["boolean", "number", "string"] },
+        "action": { "type": "string", "enum": ["drop", "pin", "boost", "demote"] },
+        "weight": { "type": "number", "minimum": 10, "maximum": 300 },
+        "soft": { "type": "boolean" }
+      }
+    }
+  },
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "rule_table": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/legacyRuleEntry" }
+    },
+    "rules": { "type": "object", "additionalProperties": true },
+    "history_cache": { "type": "object", "additionalProperties": true },
+    "ranking": { "type": "object", "additionalProperties": true }
+  }
+}

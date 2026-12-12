@@ -1,43 +1,99 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "yt.feedback.schema.json",
-  "title": "yt.feedback RPC2 method contracts",
+  "type": "object",
   "definitions": {
+    "apiContext": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "innertubeApiKey": { "type": "string" },
+        "clientVersion": { "type": "string" },
+        "visitorData": { "type": "string" },
+        "origin": { "type": "string" }
+      }
+    },
     "sendNotInterested.params": {
       "type": "object",
-      "required": ["video_id"],
+      "required": ["video_id", "feedback_token"],
       "additionalProperties": false,
       "properties": {
         "video_id": { "type": "string", "minLength": 1 },
-        "feedback_token": { "type": ["string", "null"], "default": null }
+        "feedback_token": { "type": "string", "minLength": 1 },
+        "reason": { "type": "string" },
+        "api_context": { "$ref": "#/definitions/apiContext" }
       }
     },
     "sendNotInterested.result": {
       "type": "object",
-      "required": ["video_id", "queued"],
+      "required": ["queued", "sent", "deferred", "queue_length"],
       "additionalProperties": false,
       "properties": {
-        "video_id": { "type": "string", "minLength": 1 },
-        "queued": { "type": "boolean" }
+        "queued": { "type": "boolean" },
+        "sent": { "type": "boolean" },
+        "deferred": { "type": "boolean" },
+        "queue_length": { "type": "integer", "minimum": 0 }
       }
     },
     "blockChannel.params": {
       "type": "object",
-      "required": ["channel_id"],
+      "required": ["channel_id", "feedback_token"],
       "additionalProperties": false,
       "properties": {
         "channel_id": { "type": "string", "minLength": 1 },
-        "channel_name": { "type": ["string", "null"], "default": null },
-        "feedback_token": { "type": ["string", "null"], "default": null }
+        "video_id": { "type": "string" },
+        "feedback_token": { "type": "string", "minLength": 1 },
+        "reason": { "type": "string" },
+        "api_context": { "$ref": "#/definitions/apiContext" }
       }
     },
     "blockChannel.result": {
       "type": "object",
-      "required": ["channel_id", "blocked"],
+      "required": ["queued", "sent", "deferred", "queue_length"],
       "additionalProperties": false,
       "properties": {
-        "channel_id": { "type": "string", "minLength": 1 },
-        "blocked": { "type": "boolean" }
+        "queued": { "type": "boolean" },
+        "sent": { "type": "boolean" },
+        "deferred": { "type": "boolean" },
+        "queue_length": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "flushNext.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "force": { "type": "boolean", "default": false }
+      }
+    },
+    "flushNext.result": {
+      "type": "object",
+      "required": ["flushed", "sent", "deferred", "queue_length"],
+      "additionalProperties": false,
+      "properties": {
+        "flushed": { "type": "boolean" },
+        "sent": { "type": "boolean" },
+        "deferred": { "type": "boolean" },
+        "queue_length": { "type": "integer", "minimum": 0 },
+        "backoff_until": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "getStats.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
+    },
+    "getStats.result": {
+      "type": "object",
+      "required": ["queue_length", "sent_count", "failed_count", "dropped_retries", "in_flight", "backoff_until"],
+      "additionalProperties": false,
+      "properties": {
+        "queue_length": { "type": "integer", "minimum": 0 },
+        "sent_count": { "type": "integer", "minimum": 0 },
+        "failed_count": { "type": "integer", "minimum": 0 },
+        "dropped_retries": { "type": "integer", "minimum": 0 },
+        "in_flight": { "type": "boolean" },
+        "backoff_until": { "type": "integer", "minimum": 0 },
+        "last_error": { "type": "string" }
       }
     }
   }

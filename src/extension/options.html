@@ -50,6 +50,7 @@
           <button type="button" class="tab-btn active" data-tab="rules" data-i18n="tab_overview">Rule Base</button>
           <button type="button" class="tab-btn" data-tab="scoring" data-i18n="tab_filters">Base &amp; Environment</button>
           <button type="button" class="tab-btn" data-tab="debug" data-i18n="tab_debug">Debug</button>
+          <button type="button" class="tab-btn" data-tab="history" data-i18n="tab_history">History</button>
         </nav>
 
         <!-- Tab 1: Unified Rule Base — visually split into Default Dynamic block + Custom block -->
@@ -92,7 +93,6 @@
                 <select id="rule-action-filter">
                   <option value="all" data-i18n="filter_action_all">All Actions</option>
                   <option value="drop" data-i18n="act_drop">Drop</option>
-                  <option value="pin" data-i18n="act_pin">Pin</option>
                   <option value="boost" data-i18n="act_boost">Boost</option>
                   <option value="demote" data-i18n="act_demote">Demote</option>
                 </select>
@@ -180,7 +180,7 @@
 
           <section class="card">
             <div class="header">
-              <h2 data-i18n="weights_title">6-Feature Base Weights (100%)</h2>
+              <h2 data-i18n="weights_title">5-Feature Base Weights (100%)</h2>
               <div class="row">
                 <span id="weights-total-badge" class="badge">100%</span>
                 <button id="normalize-weights-btn" type="button" class="btn" data-i18n="btn_normalize_100">Normalize to 100%</button>
@@ -321,6 +321,56 @@
               </table>
             </div>
             <p id="debug-empty" class="empty-hint" data-i18n="debug_empty" hidden>No intercepted items yet.</p>
+          </section>
+        </div>
+
+        <!-- Tab 4: Persistent VideoRecord History -->
+        <div id="tab-history" class="tab-panel container" hidden>
+          <section class="card">
+            <div class="header">
+              <div class="row">
+                <h2 data-i18n="hist_title">Persistent Video History (VideoRecord)</h2>
+                <span id="hist-total-badge" class="badge">0</span>
+              </div>
+              <div class="row">
+                <button id="hist-refresh-btn" type="button" class="btn" data-i18n="btn_refresh">Refresh</button>
+                <button id="hist-export-btn" type="button" class="btn" data-i18n="hist_export">Export History JSON</button>
+                <button id="hist-import-btn" type="button" class="btn" data-i18n="hist_import">Import History JSON</button>
+                <input id="hist-import-file" type="file" accept="application/json" hidden />
+                <button id="hist-prune-btn" type="button" class="btn" data-i18n="hist_clear_expired">Prune Expired</button>
+                <button id="hist-clear-btn" type="button" class="btn danger" data-i18n="hist_clear_all">Clear All</button>
+              </div>
+            </div>
+
+            <div class="row row-spaced">
+              <input id="hist-search" type="text" data-i18n-placeholder="hist_search_ph" placeholder="Search video ID, title, or channel..." style="flex: 1; min-width: 220px;" />
+              <select id="hist-filter">
+                <option value="all" data-i18n="hist_filter_all">All States</option>
+                <option value="shown" data-i18n="hist_filter_shown">Shown on Screen</option>
+                <option value="api_loaded" data-i18n="hist_filter_api">API Received</option>
+                <option value="picked" data-i18n="hist_filter_picked">Picked</option>
+                <option value="watched" data-i18n="hist_filter_watched">Watched</option>
+                <option value="blocked" data-i18n="hist_filter_blocked">Blocked</option>
+                <option value="dropped" data-i18n="hist_filter_dropped">Dropped</option>
+              </select>
+            </div>
+
+            <div id="hist-table-wrap" class="rule-table-wrap row-spaced" hidden>
+              <table class="rule-table">
+                <thead>
+                  <tr>
+                    <th style="width: 120px;" data-i18n="hist_col_id">Video ID</th>
+                    <th data-i18n="hist_col_title">Title / Channel</th>
+                    <th style="width: 130px;" data-i18n="hist_col_counts">Shown / API / Drop</th>
+                    <th style="width: 170px;" data-i18n="hist_col_state">Flags</th>
+                    <th style="width: 190px;" data-i18n="hist_col_last">Last Disposition</th>
+                    <th style="width: 82px;" data-i18n="hist_col_ctrl">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="hist-list"></tbody>
+              </table>
+            </div>
+            <p id="hist-empty" class="empty-hint" data-i18n="hist_empty" hidden>No persistent history records stored yet.</p>
           </section>
         </div>
       </div>

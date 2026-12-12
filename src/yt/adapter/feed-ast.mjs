@@ -13,7 +13,7 @@ import {
   normalizeLocaleTag,
   parseRelativeAgeHoursWithLocale,
   parseViewsWithLocale,
-} from './yt-locale-parser.mjs';
+} from './locale-parser.mjs';
 
 export const CONTINUATION_ENVELOPE_KEYS = [
   'onResponseReceivedActions',
@@ -306,6 +306,11 @@ function extractLockupViewModel(node, scope, locale) {
     const pct = ov?.thumbnailBottomOverlayViewModel?.progressBar?.thumbnailOverlayProgressBarViewModel?.startPercent;
     if (typeof pct === 'number' && pct >= 0 && pct <= 100) {
       watchedPercent = Math.round(pct);
+    } else {
+      const legacyPct = ov?.thumbnailOverlayResumePlaybackRenderer?.percentDurationWatched;
+      if (typeof legacyPct === 'number' && legacyPct >= 0 && legacyPct <= 100) {
+        watchedPercent = Math.round(legacyPct);
+      }
     }
   }
 
@@ -319,9 +324,16 @@ function extractLockupViewModel(node, scope, locale) {
   }
 
   const tapUrl = tapCmd?.commandMetadata?.webCommandMetadata?.url || '';
-  const isShort = tapUrl.startsWith('/shorts/') || Boolean(tapCmd?.reelWatchEndpoint);
+  const isShort =
+    contentType.includes('SHORTS') ||
+    tapUrl.startsWith('/shorts/') ||
+    Boolean(tapCmd?.reelWatchEndpoint);
   const isMix = contentType.includes('MIX') || contentType.includes('PLAYLIST');
   const isMembersOnly = badgeLabels.some((b) => MEMBERS_ONLY_BADGE_RE.test(b));
+  const isSubscribed =
+    node.subscribeButton?.subscribeButtonRenderer?.subscribed ??
+    metaVm.subscribeButton?.subscribeButtonRenderer?.subscribed ??
+    (scope === 'subscriptions' ? true : null);
 
   const sheetTokens = extractLockupSheetFeedbackTokens(metaVm);
   const legacyTokens = extractFeedbackTokens(node);
@@ -341,7 +353,7 @@ function extractLockupViewModel(node, scope, locale) {
     is_ad: false,
     is_mix: Boolean(isMix),
     is_members_only: Boolean(isMembersOnly),
-    is_subscribed: null,
+    is_subscribed: typeof isSubscribed === 'boolean' ? isSubscribed : null,
     badges: badgeLabels,
     raw_type: 'lockupViewModel',
     feedback_tokens: {
@@ -511,7 +523,12 @@ function extractLegacyVideoRenderer(rawType, node, scope, locale) {
     is_ad: false,
     is_mix: Boolean(isMix),
     is_members_only: Boolean(isMembersOnly),
-    is_subscribed: null,
+    is_subscribed:
+      typeof node.subscribeButton?.subscribeButtonRenderer?.subscribed === 'boolean'
+        ? node.subscribeButton.subscribeButtonRenderer.subscribed
+        : scope === 'subscriptions'
+          ? true
+          : null,
     badges: badgeLabels,
     raw_type: rawType,
     feedback_tokens: extractFeedbackTokens(node),
@@ -590,25 +607,41 @@ function getShelfListRelPath(item) {
 }
 
 /**
- * Determine whether `rawJson` contains an actual feed continuation action
- * (`appendContinuationItemsAction` or `reloadContinuationItemsCommand`)
- * excluding non-feed targets (`comments-section`, `live-chat`, etc.).
+ * Classify whether `rawJson` contains feed continuation actions and distinguish
+ * progressive `appendContinuationItemsAction` from chip/filter `reloadContinuationItemsCommand` (`[F-07]`).
  * @param {Record<string, any>} rawJson
- * @returns {boolean}
+ * @returns {{ isContinuation: boolean, isReloadCommand: boolean }}
  */
-export function hasContinuationEnvelope(rawJson) {
-  if (!rawJson || typeof rawJson !== 'object') return false;
+export function classifyContinuationEnvelope(rawJson) {
+  if (!rawJson || typeof rawJson !== 'object') {
+    return { isContinuation: false, isReloadCommand: false };
+  }
+  let isContinuation = false;
+  let isReloadCommand = false;
   for (const key of CONTINUATION_ENVELOPE_KEYS) {
     const arr = rawJson[key];
     if (!Array.isArray(arr)) continue;
     for (const item of arr) {
       if (!item || typeof item !== 'object') continue;
-      if ((item.appendContinuationItemsAction || item.reloadContinuationItemsCommand) && !isNonFeedActionTarget(item)) {
-        return true;
+      if (isNonFeedActionTarget(item)) continue;
+      if (item.reloadContinuationItemsCommand) {
+        isContinuation = true;
+        isReloadCommand = true;
+      } else if (item.appendContinuationItemsAction) {
+        isContinuation = true;
       }
     }
   }
-  return false;
+  return { isContinuation, isReloadCommand };
+}
+
+/**
+ * Determine whether `rawJson` contains an actual feed continuation action.
+ * @param {Record<string, any>} rawJson
+ * @returns {boolean}
+ */
+export function hasContinuationEnvelope(rawJson) {
+  return classifyContinuationEnvelope(rawJson).isContinuation;
 }
 
 /**
@@ -623,7 +656,7 @@ export function hasContinuationEnvelope(rawJson) {
 export function parseFeedDocument(payload) {
   const { scope, raw_json: rawJson } = payload;
   const locale = normalizeLocaleTag(payload.locale);
-  const isContinuation = hasContinuationEnvelope(rawJson);
+  const { isContinuation, isReloadCommand } = classifyContinuationEnvelope(rawJson);
 
   /** @type {Array<{ kind: 'CardNode', arrayPath: Array<string | number>, index: number, rawType: string, rawNode: Record<string, any>, card: Record<string, any> }>} */
   const cards = [];
@@ -749,6 +782,7 @@ export function parseFeedDocument(payload) {
     scope,
     locale,
     isContinuation,
+    isReloadCommand,
     cards,
     shelves,
     continuations,
@@ -987,6 +1021,73 @@ export function emitTransformedJson(
         if (ownerShelf) {
           enqueueRemoval(ownerShelf.arrayPath, ownerShelf.index);
         }
+      }
+    }
+  }
+
+  // Compact surviving items densely across `richGridRowRenderer` rows to eliminate layout holes (`[F-08]`).
+  /** @type {Map<string, Array<string | number>>} */
+  const touchedGridParents = new Map();
+  for (const node of targets) {
+    const ap = node.arrayPath;
+    if (
+      ap.length >= 3 &&
+      ap[ap.length - 1] === 'contents' &&
+      ap[ap.length - 2] === 'richGridRowRenderer' &&
+      typeof ap[ap.length - 3] === 'number'
+    ) {
+      const parentPath = ap.slice(0, ap.length - 3);
+      touchedGridParents.set(pathKey(parentPath), parentPath);
+    }
+  }
+
+  if (touchedGridParents.size > 0) {
+    /** @type {Map<string, number>} */
+    const origRowSizes = new Map();
+    for (const c of ast.cards) {
+      const ap = c.arrayPath;
+      if (
+        ap.length >= 3 &&
+        ap[ap.length - 1] === 'contents' &&
+        ap[ap.length - 2] === 'richGridRowRenderer'
+      ) {
+        const rk = pathKey(ap);
+        origRowSizes.set(rk, Math.max(origRowSizes.get(rk) || 0, c.index + 1));
+      }
+    }
+
+    for (const parentPath of touchedGridParents.values()) {
+      const gridArr = resolvePath(cloned, parentPath);
+      if (!Array.isArray(gridArr)) continue;
+
+      const rowIndices = [];
+      const capacities = [];
+      const allItems = [];
+      for (let r = 0; r < gridArr.length; r += 1) {
+        const entry = gridArr[r];
+        const contents = entry?.richGridRowRenderer?.contents;
+        if (!Array.isArray(contents)) continue;
+        rowIndices.push(r);
+        const origKey = pathKey([...parentPath, r, 'richGridRowRenderer', 'contents']);
+        capacities.push(Math.max(contents.length, origRowSizes.get(origKey) || 3));
+        for (const it of contents) allItems.push(it);
+      }
+
+      if (rowIndices.length === 0) continue;
+      let cursor = 0;
+      const emptyRowPositions = [];
+      for (let k = 0; k < rowIndices.length; k += 1) {
+        const r = rowIndices[k];
+        const cap = capacities[k];
+        const slice = allItems.slice(cursor, cursor + cap);
+        cursor += slice.length;
+        gridArr[r].richGridRowRenderer.contents = slice;
+        if (slice.length === 0) {
+          emptyRowPositions.push(r);
+        }
+      }
+      for (let e = emptyRowPositions.length - 1; e >= 0; e -= 1) {
+        gridArr.splice(emptyRowPositions[e], 1);
       }
     }
   }

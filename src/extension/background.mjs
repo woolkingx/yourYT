@@ -1,18 +1,40 @@
-import { createSchemaRegistry } from '../core/schema-validator.mjs';
-import { createRpcDispatcher } from '../core/rpc2.mjs';
+/**
+ * @fileoverview MV2 Persistent Background Orchestrator (`background.mjs`).
+ * Stateless coordinator instantiating the 6 canonical `yt.*` domain objects (`yt.adapter`,
+ * `yt.history`, `yt.profile`, `yt.filter`, `yt.feedback`, `yt.ui`)—with zero shadow mutable state
+ * duplicated from domain objects—registering 100% of declared schema contracts on `rpc2`
+ * dispatcher, enforcing per-tab serialization locks, and running the 5-stage pipeline strictly via `dispatcher.call`.
+ */
+
 import { createLogger } from '../core/logger.mjs';
-import { createYtProfile } from '../domain/yt-profile.mjs';
-import { createYtHistory } from '../domain/yt-history.mjs';
-import { createYtFeedback } from '../youtube/yt-feedback.mjs';
-import { createIdbHistoryPort } from './idb-history-store.mjs';
-import { createNetInterceptor } from './net-interceptor.mjs';
+import { createRpcDispatcher, createRpcFailure, RPC2_ERROR_CODES } from '../core/rpc2.mjs';
+import { createSchemaRegistry } from '../core/schema-validator.mjs';
+import { YtAdapter } from '../yt/adapter/adapter.mjs';
+import { YtFeedback } from '../yt/feedback/feedback.mjs';
+import { YtFilter } from '../yt/filter/filter.mjs';
+import { YtHistory } from '../yt/history/history.mjs';
+import { YtProfile } from '../yt/profile/profile.mjs';
+import { YtUi } from '../yt/ui/ui.mjs';
+import { IdbHistoryStore } from './idb-history-store.mjs';
+import { installNetworkInterceptor } from './net-interceptor.mjs';
 
-const bgLog = createLogger('background');
+const PROFILE_STORAGE_KEY = 'youryt_profiles_v2';
+const ENABLED_STORAGE_KEY = 'youryt_enabled';
+const FEEDBACK_STORAGE_KEY = 'youryt_feedback_state_v1';
+const PRUNE_ALARM_NAME = 'youryt_history_prune';
+const CONTENT_SCRIPT_ALLOWED_RPC = new Set([
+  'yt.history.markShown',
+  'yt.history.markPicked',
+  'yt.history.markWatched',
+  'yt.ui.getPageSummary',
+  'yt.ui.appendLog',
+]);
 
-const SCHEMA_PATHS = [
+const SCHEMA_FILES = [
   'schemas/rpc2.schema.json',
   'schemas/video-card.schema.json',
   'schemas/filter-profile.schema.json',
+  'schemas/legacy-profile.schema.json',
   'schemas/methods/yt.adapter.schema.json',
   'schemas/methods/yt.history.schema.json',
   'schemas/methods/yt.profile.schema.json',
@@ -21,333 +43,382 @@ const SCHEMA_PATHS = [
   'schemas/methods/yt.ui.schema.json',
 ];
 
-async function loadSchemaMap() {
-  const loaded = await Promise.all(
-    SCHEMA_PATHS.map(async (p) => {
-      const res = await fetch(browser.runtime.getURL(p));
-      return res.json();
+async function loadSchemas() {
+  const results = await Promise.all(
+    SCHEMA_FILES.map(async (rel) => {
+      try {
+        const url = browser.runtime.getURL(rel);
+        const res = await globalThis.fetch(url);
+        return res.ok ? await res.json() : null;
+      } catch (err) {
+        console.error(`[yourYT] Failed loading schema ${rel}:`, err);
+        return null;
+      }
     }),
   );
-  return createSchemaRegistry(loaded);
+  return createSchemaRegistry(results.filter(Boolean));
 }
 
-const STORAGE_KEY_PROFILES = 'youryt_profiles_bundle';
-const STORAGE_KEY_ENABLED = 'youryt_enabled';
-
-const storagePort = {
-  async load() {
-    const data = await browser.storage.local.get(STORAGE_KEY_PROFILES);
-    return data[STORAGE_KEY_PROFILES] || null;
-  },
-  async save(bundle) {
-    await browser.storage.local.set({ [STORAGE_KEY_PROFILES]: bundle });
-  },
-};
-
-/** @type {Map<number, { scope: string | null, stats: any, batches_processed: number, debug_entries: any[], debug_logs: string[], updated_at?: number }>} */
-const tabSummaries = new Map();
-/** @type {string[]} */
-let globalContentLogs = [];
-const SESSION_KEY_SUMMARIES = 'youryt_tab_summaries';
-const SESSION_KEY_RUNTIME = 'youryt_tab_runtime_state';
-
-let summariesPersistTimer = null;
-let runtimePersistTimer = null;
-/** @type {any} */
-let pendingRuntimeSnapshot = null;
-
-function flushTabSummaries() {
-  if (!browser.storage?.session?.set) return;
-  browser.storage.session
-    .set({ [SESSION_KEY_SUMMARIES]: Object.fromEntries(tabSummaries) })
-    .catch((err) => {
-      bgLog.error(`Failed to persist ${SESSION_KEY_SUMMARIES}: ${err?.message || err}`);
-    });
-}
-
-function persistTabSummaries() {
-  if (summariesPersistTimer !== null) clearTimeout(summariesPersistTimer);
-  summariesPersistTimer = setTimeout(() => {
-    summariesPersistTimer = null;
-    flushTabSummaries();
-  }, 80);
-}
-
-function flushRuntimeState() {
-  if (!browser.storage?.session?.set || !pendingRuntimeSnapshot) return;
-  const snapshot = pendingRuntimeSnapshot;
-  pendingRuntimeSnapshot = null;
-  browser.storage.session
-    .set({ [SESSION_KEY_RUNTIME]: snapshot })
-    .catch((err) => {
-      bgLog.error(`Failed to persist ${SESSION_KEY_RUNTIME}: ${err?.message || err}`);
-    });
-}
-
-function persistRuntimeState(snapshot) {
-  pendingRuntimeSnapshot = snapshot;
-  if (runtimePersistTimer !== null) clearTimeout(runtimePersistTimer);
-  runtimePersistTimer = setTimeout(() => {
-    runtimePersistTimer = null;
-    flushRuntimeState();
-  }, 80);
-}
-
-/** @type {{ context: Record<string, any> | null, api_key: string | null }} */
-let latestApiContext = { context: null, api_key: null };
-
-const ytHistory = createYtHistory({ persistencePort: createIdbHistoryPort() });
-const ytFeedback = createYtFeedback({
-  sendFeedbackRequest: async (token) => {
-    if (!latestApiContext.context) {
-      return { ok: false, status: 0 };
-    }
-    const keyPart = latestApiContext.api_key ? `?key=${encodeURIComponent(latestApiContext.api_key)}` : '';
-    const res = await fetch(`https://www.youtube.com/youtubei/v1/feedback${keyPart}`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        context: latestApiContext.context,
-        feedbackTokens: [token],
-      }),
-    });
-    return { ok: res.ok, status: res.status };
-  },
-});
-
-/** @type {{ enabled: boolean, profile: Record<string, any> } | null} */
-let cachedConfig = null;
-
-async function refreshActiveConfig(ytProfile) {
-  const stored = await browser.storage.local.get(STORAGE_KEY_ENABLED);
-  const enabled = stored[STORAGE_KEY_ENABLED] !== false;
-  const bundle = await ytProfile.list();
-  const profile = bundle.profiles.find((pr) => pr.id === bundle.active_profile_id) || bundle.profiles[0];
-  cachedConfig = { enabled, profile };
-  return cachedConfig;
-}
-
-const sessionReadyPromise = (async () => {
-  if (browser.storage?.session?.get) {
-    try {
-      const sess = await browser.storage.session.get([SESSION_KEY_SUMMARIES, SESSION_KEY_RUNTIME]);
-      const savedSummaries = sess?.[SESSION_KEY_SUMMARIES];
-      if (savedSummaries && typeof savedSummaries === 'object') {
-        for (const [k, v] of Object.entries(savedSummaries)) {
-          const tid = Number.parseInt(k, 10);
-          if (Number.isFinite(tid) && tid >= 0) tabSummaries.set(tid, v);
-        }
-      }
-      return sess?.[SESSION_KEY_RUNTIME] || null;
-    } catch (err) {
-      bgLog.error(`Failed to hydrate session storage: ${err?.message || err}`);
-    }
-  }
-  return null;
-})();
-
-let netInterceptor = null;
-
-const readyPromise = (async () => {
-  const savedRuntime = await sessionReadyPromise;
-  if (savedRuntime && netInterceptor) {
-    netInterceptor.hydrateRuntimeState(savedRuntime);
-  }
-  const schemaMap = await loadSchemaMap();
-  const profileSchema = schemaMap.get('yt.filter_profile.schema.json');
-  const ytProfile = createYtProfile({ storagePort, profileSchema, schemaMap });
+/**
+ * Bootstrap extension background runtime inside Firefox MV2 persistent ESM background.
+ * Registers listeners synchronously while awaiting storage/schema hydration via `readyPromise`.
+ */
+function main() {
+  const schemaMap = new Map();
   const dispatcher = createRpcDispatcher({ schemaMap });
-  await refreshActiveConfig(ytProfile);
-  ytHistory.pruneExpired().catch(() => {});
+  let isReady = false;
 
-  const hasYtPerm = browser.permissions?.contains
-    ? await browser.permissions.contains({ origins: ['https://www.youtube.com/*'] }).catch(() => false)
-    : true;
-  bgLog.info('Background RPC2 dispatcher ready', { schemas: schemaMap.size, yt_host_perm: hasYtPerm });
+  const profileStoragePort = {
+    async loadAll() {
+      const stored = await browser.storage.local.get(PROFILE_STORAGE_KEY);
+      const val = stored?.[PROFILE_STORAGE_KEY];
+      if (val && typeof val === 'object') return val;
+      return { active_profile_id: 'default', profiles: [] };
+    },
+    async saveAll(state) {
+      await browser.storage.local.set({ [PROFILE_STORAGE_KEY]: state });
+    },
+  };
 
-  dispatcher.register('yt.profile.list', () => ytProfile.list());
-  dispatcher.register('yt.profile.switchActive', async (p) => {
-    const res = await ytProfile.switchActive(p);
-    await refreshActiveConfig(ytProfile);
-    return res;
-  });
-  dispatcher.register('yt.profile.upsert', async (p) => {
-    const res = await ytProfile.upsert(p);
-    await refreshActiveConfig(ytProfile);
-    return res;
-  });
-  dispatcher.register('yt.profile.exportImport', async (p) => {
-    const res = await ytProfile.exportImport(p);
-    await refreshActiveConfig(ytProfile);
-    return res;
+  const ytProfile = new YtProfile({
+    storagePort: profileStoragePort,
+    schemaMap,
   });
 
-  dispatcher.register('yt.history.markPicked', (p) => ytHistory.markPicked(p));
+  const getActiveTtlHours = () =>
+    Number(ytProfile.getActiveStateSnapshot().active_profile?.history_cache?.ttl_hours ?? 168);
+
+  const idbStore = new IdbHistoryStore();
+  const ytHistory = new YtHistory({
+    persistencePort: idbStore,
+    getTtlHours: getActiveTtlHours,
+  });
+
+  const ytFeedback = new YtFeedback({
+    fetchPort: (url, init) => globalThis.fetch(url, init),
+    storagePort: {
+      async loadState() {
+        const stored = await browser.storage.local.get(FEEDBACK_STORAGE_KEY);
+        return stored?.[FEEDBACK_STORAGE_KEY] || null;
+      },
+      async saveState(state) {
+        await browser.storage.local.set({ [FEEDBACK_STORAGE_KEY]: state });
+      },
+    },
+    timerPort: {
+      setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms),
+      clearTimeout: (h) => globalThis.clearTimeout(h),
+    },
+    onBlockedVideo: async (videoId) => {
+      await dispatcher.call('yt.history.markBlocked', {
+        video_id: videoId,
+        blocked: true,
+        ttl_hours: getActiveTtlHours(),
+      });
+    },
+    getConfig: () => ytProfile.getActiveStateSnapshot().active_profile?.feedback || {},
+  });
+
+  const ytAdapter = new YtAdapter({
+    onApiContext: (ctx) => ytFeedback.setApiContext(ctx),
+  });
+
+  const ytFilter = new YtFilter();
+
+  const ytUi = new YtUi({
+    getActiveProfileState: () => ytProfile.getActiveStateSnapshot(),
+    onEnabledChanged: async (val) => {
+      await browser.storage.local.set({ [ENABLED_STORAGE_KEY]: Boolean(val) });
+    },
+  });
+
+  const bgLog = createLogger('background', (line) => {
+    const lvl = line.includes('[ERROR]') ? 'error' : line.includes('[WARN]') ? 'warn' : 'info';
+    ytUi.appendLog({ level: lvl, scope: 'background', line });
+  });
+
+  // Register 100% of declared schema methods across all 6 domain objects
+  dispatcher.register('yt.adapter.classifyRequest', (p) => ytAdapter.classifyRequest(p));
+  dispatcher.register('yt.adapter.extractCards', (p) => ytAdapter.extractCards(p));
+  dispatcher.register('yt.adapter.transformFeed', (p) => ytAdapter.transformFeed(p));
+
   dispatcher.register('yt.history.queryState', (p) => ytHistory.queryState(p));
-  dispatcher.register('yt.history.recordImpressions', (p) => ytHistory.recordImpressions(p));
+  dispatcher.register('yt.history.recordBatch', (p) => ytHistory.recordBatch(p));
+  dispatcher.register('yt.history.markShown', (p) => ytHistory.markShown({
+    ...p,
+    ttl_hours: p?.ttl_hours ?? getActiveTtlHours(),
+  }));
+  dispatcher.register('yt.history.markPicked', (p) => ytHistory.markPicked({
+    ...p,
+    ttl_hours: p?.ttl_hours ?? getActiveTtlHours(),
+  }));
+  dispatcher.register('yt.history.markWatched', (p) => ytHistory.markWatched({
+    ...p,
+    ttl_hours: p?.ttl_hours ?? getActiveTtlHours(),
+  }));
+  dispatcher.register('yt.history.markBlocked', (p) => ytHistory.markBlocked({
+    ...p,
+    ttl_hours: p?.ttl_hours ?? getActiveTtlHours(),
+  }));
+  dispatcher.register('yt.history.listRecords', (p) => ytHistory.listRecords(p));
+  dispatcher.register('yt.history.clearRecords', (p) => ytHistory.clearRecords(p));
+  dispatcher.register('yt.history.exportImport', (p) => ytHistory.exportImport(p));
   dispatcher.register('yt.history.pruneExpired', (p) => ytHistory.pruneExpired(p));
 
-  dispatcher.register('yt.ui.setEnabled', async (p) => {
-    await browser.storage.local.set({ [STORAGE_KEY_ENABLED]: Boolean(p.enabled) });
-    await refreshActiveConfig(ytProfile);
-    return { enabled: Boolean(p.enabled) };
-  });
+  dispatcher.register('yt.profile.list', () => ytProfile.list());
+  dispatcher.register('yt.profile.switchActive', (p) => ytProfile.switchActive(p));
+  dispatcher.register('yt.profile.upsert', (p) => ytProfile.upsert(p));
+  dispatcher.register('yt.profile.exportImport', (p) => ytProfile.exportImport(p));
+  dispatcher.register('yt.profile.legacyImport', (p) => ytProfile.legacyImport(p));
+  dispatcher.register('yt.profile.validateRule', (p) => ytProfile.validateRule(p));
+  dispatcher.register('yt.profile.detectConflicts', (p) => ytProfile.detectConflicts(p));
+  dispatcher.register('yt.profile.getDefaults', (p) => ytProfile.getDefaults(p));
 
-  dispatcher.register('yt.ui.getPageSummary', async (p) => {
-    const cfg = cachedConfig || (await refreshActiveConfig(ytProfile));
+  dispatcher.register('yt.filter.evaluateBatch', (p) => ytFilter.evaluateBatch(p));
+  dispatcher.register('yt.filter.resetPage', (p) => ytFilter.resetPage(p));
+  dispatcher.register('yt.filter.exportState', (p) => ytFilter.exportState(p));
+  dispatcher.register('yt.filter.hydrateState', (p) => ytFilter.hydrateState(p));
 
-    let tabId = typeof p?.tab_id === 'number' ? p.tab_id : null;
-    if (tabId === null) {
-      const [activeTab] = await browser.tabs.query({ active: true, currentWindow: true });
-      const activeSummary = activeTab?.id !== undefined ? tabSummaries.get(activeTab.id) : null;
-      if (activeSummary && (activeSummary.batches_processed || 0) > 0) {
-        tabId = activeTab.id;
-      } else {
-        // Prefer the most recently updated tab that actually processed batches; never let empty tabs hijack Debug.
-        let latestActiveAt = -1;
-        for (const [id, entry] of tabSummaries.entries()) {
-          if ((entry.batches_processed || 0) <= 0) continue;
-          const ts = entry.updated_at || 0;
-          if (ts >= latestActiveAt) {
-            latestActiveAt = ts;
-            tabId = id;
-          }
-        }
-        if (tabId === null && activeTab?.id !== undefined && activeSummary) {
-          tabId = activeTab.id;
-        } else if (tabId === null && tabSummaries.size > 0) {
-          let latestAt = -1;
-          for (const [id, entry] of tabSummaries.entries()) {
-            const ts = entry.updated_at || 0;
-            if (ts >= latestAt) {
-              latestAt = ts;
-              tabId = id;
-            }
-          }
-        }
+  dispatcher.register('yt.feedback.sendNotInterested', (p) => ytFeedback.sendNotInterested(p));
+  dispatcher.register('yt.feedback.blockChannel', (p) => ytFeedback.blockChannel(p));
+  dispatcher.register('yt.feedback.flushNext', (p) => ytFeedback.flushNext(p));
+  dispatcher.register('yt.feedback.getStats', () => ytFeedback.getStats());
+
+  dispatcher.register('yt.ui.getPageSummary', (p) => ytUi.getPageSummary(p));
+  dispatcher.register('yt.ui.setEnabled', (p) => ytUi.setEnabled(p));
+  dispatcher.register('yt.ui.clearDebug', (p) => ytUi.clearDebug(p));
+  dispatcher.register('yt.ui.appendLog', (p) => ytUi.appendLog(p));
+
+  // Hydrate schemas + persisted profile + enabled flag asynchronously behind `readyPromise`
+  const readyPromise = (async () => {
+    try {
+      const loadedMap = await loadSchemas();
+      for (const [k, v] of loadedMap.entries()) {
+        schemaMap.set(k, v);
       }
+      const enabledRes = await browser.storage.local.get(ENABLED_STORAGE_KEY);
+      if (typeof enabledRes?.[ENABLED_STORAGE_KEY] === 'boolean') {
+        ytUi.hydrateEnabled(enabledRes[ENABLED_STORAGE_KEY]);
+      }
+      await ytProfile.list();
+      await dispatcher.call('yt.history.pruneExpired', {});
+    } catch (err) {
+      bgLog.error(`Bootstrap hydration error: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      isReady = true;
     }
+  })();
 
-    const summary = (tabId !== null && tabSummaries.get(tabId)) || {
-      scope: null,
-      stats: { total: 0, kept: 0, excluded_duplicate: 0, excluded_history: 0, excluded_rules: 0 },
-      batches_processed: 0,
-      debug_entries: [],
-      debug_logs: [],
-    };
+  // Per-tab async serialization lock to prevent race between initial HTML & early continuations
+  /** @type {Map<number, Promise<unknown>>} */
+  const tabLocks = new Map();
 
-    const mergedLogs = [...bgLog.getLogs(), ...globalContentLogs, ...(summary.debug_logs || [])].slice(-80);
+  function runTabSerialized(tabId, taskFn) {
+    const prev = tabLocks.get(tabId) || Promise.resolve();
+    const next = prev.then(taskFn, taskFn).finally(() => {
+      if (tabLocks.get(tabId) === next) {
+        tabLocks.delete(tabId);
+      }
+    });
+    tabLocks.set(tabId, next);
+    return next;
+  }
 
-    return {
-      enabled: cfg.enabled,
-      scope: summary.scope,
-      active_profile: cfg.profile,
-      stats: summary.stats,
-      batches_processed: summary.batches_processed ?? 0,
-      debug_entries: summary.debug_entries || [],
-      debug_logs: mergedLogs,
-    };
+  // Forward browser tab lifecycle events cleanly to owning domain objects
+  browser.tabs?.onRemoved?.addListener((tabId) => {
+    ytUi.markTabClosed(tabId);
+    tabLocks.delete(tabId);
+    void dispatcher.call('yt.filter.resetPage', { tab_id: tabId }).catch(() => {});
   });
 
-  return { dispatcher, ytProfile };
-})();
+  browser.tabs?.onActivated?.addListener((activeInfo) => {
+    if (typeof activeInfo?.tabId === 'number') {
+      ytUi.onTabActivated(activeInfo.tabId);
+    }
+  });
 
-netInterceptor = createNetInterceptor({
-  ensureReady: async () => {
-    await readyPromise;
-  },
-  getActiveConfig: async () => {
-    const { ytProfile } = await readyPromise;
-    return cachedConfig || refreshActiveConfig(ytProfile);
-  },
-  ytHistory,
-  ytFeedback,
-  onApiContext: (ctx) => {
-    latestApiContext = {
-      context: ctx.context || latestApiContext.context,
-      api_key: ctx.api_key || latestApiContext.api_key,
-    };
-  },
-  onRuntimeStateChanged: (snapshot) => {
-    persistRuntimeState(snapshot);
-  },
-  getTabSummary: (tabId) => tabSummaries.get(tabId) || null,
-  setTabSummary: (tabId, summary) => {
-    tabSummaries.set(tabId, summary);
-    persistTabSummaries();
-  },
-  notifyTabBatch: (tabId, payload) => {
-    browser.tabs.sendMessage(tabId, payload).catch(() => {});
-  },
-  log: bgLog,
-});
-
-// Install webRequest listener synchronously at top-level during background startup
-// so initial matching YouTube requests are intercepted deterministically.
-netInterceptor.installWebRequestListener();
-
-browser.storage.onChanged.addListener((changes, areaName) => {
-  if (areaName !== 'local') return;
-  if (changes[STORAGE_KEY_PROFILES] || changes[STORAGE_KEY_ENABLED]) {
-    readyPromise.then(({ ytProfile }) => refreshActiveConfig(ytProfile)).catch(() => {});
-  }
-});
-
-browser.runtime.onMessage.addListener((message, sender) => {
-  if (!message || typeof message !== 'object') return undefined;
-
-  if (message.type === 'youryt_clear_debug') {
-    return readyPromise.then(() => {
-      for (const [id, entry] of tabSummaries.entries()) {
-        tabSummaries.set(id, { ...entry, debug_entries: [], debug_logs: [] });
-        browser.tabs.sendMessage(id, { type: 'youryt_reset_debug' }).catch(() => {});
+  if (browser.alarms) {
+    browser.alarms.create(PRUNE_ALARM_NAME, { periodInMinutes: 60 });
+    browser.alarms.onAlarm.addListener((alarm) => {
+      if (alarm?.name === PRUNE_ALARM_NAME) {
+        void dispatcher.call('yt.history.pruneExpired', {}).catch(() => {});
+        void dispatcher.call('yt.feedback.flushNext', {}).catch(() => {});
       }
-      globalContentLogs = [];
-      bgLog.clear?.();
-      flushTabSummaries();
-      return { ok: true };
     });
   }
 
-  if (message.type === 'youryt_append_log' && typeof message.line === 'string') {
-    return readyPromise.then(() => {
-      const tid = sender.tab?.id;
-      const existing = tid !== undefined ? tabSummaries.get(tid) : null;
-      if (existing) {
-        existing.debug_logs.push(message.line);
-        if (existing.debug_logs.length > 60) existing.debug_logs = existing.debug_logs.slice(-60);
-        tabSummaries.set(tid, existing);
-        persistTabSummaries();
-      } else {
-        // Never create all-zero tabSummaries rows from content logs (prevents hijacking options Debug).
-        globalContentLogs.push(message.line);
-        if (globalContentLogs.length > 60) globalContentLogs = globalContentLogs.slice(-60);
-      }
-      return { ok: true };
-    });
-  }
+  // Install MV2 StreamFilter network interceptor calling the canonical 5-stage RPC2 sequence
+  installNetworkInterceptor({
+    isReady: () => isReady,
+    isEnabled: () => ytUi.isEnabled(),
+    isScopeEnabled: (scope) => Boolean(ytProfile.getActiveStateSnapshot().active_profile?.scopes?.[scope]),
+    getTabScope: (tabId) => ytUi.getTabScope(tabId),
+    classifyRequest: (params) => ytAdapter.classifyRequest(params),
+    onMainFrameNavigation: (tabId, _url, scope) => {
+      ytUi.markTabActive(tabId, { clearSummary: true, ...(scope ? { scope } : {}) });
+    },
+    onNonTargetOrDisabledNavigation: (tabId) => {
+      ytUi.clearTabSummary(tabId);
+    },
+    onApiContext: (ctx) => ytFeedback.setApiContext(ctx),
+    logError: (msg) => {
+      console.error(`[yourYT] [net] ${msg}`);
+      ytUi.appendLog({ level: 'error', scope: 'net', line: msg });
+    },
+    onFilterPayload: ({ tabId, ephemeral, url, kind, scope, isContinuation, rawText, locale }) => {
+      return runTabSerialized(tabId, async () => {
+        await readyPromise;
+        if (!ytUi.isEnabled()) return { modified: false };
+        if (tabId >= 0 && ytUi.isTabClosed(tabId)) return { modified: false };
 
-  if (message.jsonrpc === '2.0') {
-    const isExtensionUiPage =
-      typeof sender.url === 'string' &&
-      (sender.url.includes('/options.html') || sender.url.includes('/panel.html'));
-    const rpcMsg =
+        const profile = ytProfile.getActiveStateSnapshot().active_profile;
+        if (!profile?.scopes?.[scope]) {
+          if (!ephemeral && tabId >= 0) ytUi.clearTabSummary(tabId);
+          return { modified: false };
+        }
+
+        // Stage 1: Adapter Parse (`yt.adapter.extractCards`)
+        const extracted = await dispatcher.call('yt.adapter.extractCards', {
+          kind,
+          scope,
+          raw_text: rawText,
+          request_url: url,
+          ...(locale ? { locale } : {}),
+        });
+        if (extracted.passthrough || !Array.isArray(extracted.cards) || extracted.cards.length === 0) {
+          if (!ephemeral && tabId >= 0 && extracted.passthrough_reason === 'non_target_browse_page') {
+            ytUi.clearTabSummary(tabId);
+          }
+          return { modified: false, passthrough: true };
+        }
+
+        const effectiveCont = isContinuation || Boolean(extracted.is_continuation);
+        const isReload = Boolean(extracted.is_reload_command);
+        const nonAdIds = extracted.cards
+          .filter((c) => !c.is_ad && typeof c.video_id === 'string' && c.video_id)
+          .map((c) => c.video_id);
+
+        // Stage 2: Atomic History Load (`yt.history.queryState`)
+        let historyRecords = {};
+        if (profile.history_cache?.enabled && nonAdIds.length > 0) {
+          const histRes = await dispatcher.call('yt.history.queryState', { video_ids: nonAdIds });
+          historyRecords = histRes?.records || {};
+        }
+
+        // Stage 3: Filter, Dual-Count, & Re-rank (`yt.filter.evaluateBatch`)
+        const evalRes = await dispatcher.call('yt.filter.evaluateBatch', {
+          tab_id: ephemeral ? -1 : tabId,
+          scope,
+          is_continuation: effectiveCont,
+          is_reload_command: isReload,
+          cards: extracted.cards,
+          profile,
+          history_records: historyRecords,
+        });
+
+        // Stage 4: Transform & Emit Stream (`yt.adapter.transformFeed`)
+        const transformed = await dispatcher.call('yt.adapter.transformFeed', {
+          context_token: extracted.context_token,
+          kind,
+          exclude_indices: evalRes.excluded_indices || [],
+          ranked_indices: evalRes.ranked_indices,
+          preserve_continuation: true,
+        });
+
+        // Stage 5: Atomic History Write-Back & Side Channels (`yt.history`, `yt.feedback`, `yt.ui`)
+        const postTasks = [];
+        if (profile.history_cache?.enabled && evalRes.history_records_delta?.length > 0) {
+          postTasks.push(
+            dispatcher.call('yt.history.recordBatch', {
+              records: evalRes.history_records_delta,
+              ttl_hours: Number(profile.history_cache?.ttl_hours ?? 168),
+            }),
+          );
+        }
+
+        for (const cand of evalRes.feedback_candidates || []) {
+          if (cand.feedback_type === 'dont_recommend_channel' && cand.channel_id) {
+            postTasks.push(
+              dispatcher.call('yt.feedback.blockChannel', {
+                channel_id: cand.channel_id,
+                video_id: cand.video_id,
+                feedback_token: cand.feedback_token,
+                reason: cand.reason,
+              }),
+            );
+          } else {
+            postTasks.push(
+              dispatcher.call('yt.feedback.sendNotInterested', {
+                video_id: cand.video_id,
+                feedback_token: cand.feedback_token,
+                reason: cand.reason,
+              }),
+            );
+          }
+        }
+
+        await Promise.allSettled(postTasks);
+
+        if (!ephemeral && tabId >= 0 && !ytUi.isTabClosed(tabId)) {
+          ytUi.recordTabBatch({
+            tab_id: tabId,
+            scope,
+            is_continuation: effectiveCont,
+            is_reload_command: isReload,
+            stats: evalRes.stats,
+            decisions: evalRes.decisions,
+          });
+          ytUi.appendLog({
+            level: 'info',
+            scope: 'net',
+            line: `${scope} (${kind}): recv=${evalRes.stats.received} kept=${evalRes.stats.kept} filtered=${evalRes.stats.filtered}`,
+          });
+          browser.tabs
+            .sendMessage(tabId, {
+              type: 'youryt_batch_filtered',
+              scope,
+              native_scroll: profile.native_scroll,
+            })
+            .catch(() => {});
+        }
+
+        return {
+          modified: Boolean(transformed.modified),
+          ...(transformed.output_text ? { outputText: transformed.output_text } : {}),
+        };
+      });
+    },
+  });
+
+  // Expose runtime RPC2 listener to Isolated World, Popup, and Options pages
+  const extensionOrigin = browser.runtime.getURL('');
+  browser.runtime.onMessage.addListener((message, sender) => {
+    if (!message || typeof message !== 'object' || message.jsonrpc !== '2.0') return;
+    const isExtensionUiSender = typeof sender?.url === 'string' && sender.url.startsWith(extensionOrigin);
+    if (!isExtensionUiSender && !CONTENT_SCRIPT_ALLOWED_RPC.has(message.method)) {
+      return Promise.resolve(
+        createRpcFailure(
+          message.id ?? null,
+          RPC2_ERROR_CODES.METHOD_NOT_FOUND,
+          `Method "${String(message.method || '')}" is not permitted from content script`,
+        ),
+      );
+    }
+    if (
       message.method === 'yt.ui.getPageSummary' &&
-      !isExtensionUiPage &&
-      sender.tab?.id !== undefined &&
-      message.params?.tab_id === undefined
-        ? { ...message, params: { ...(message.params || {}), tab_id: sender.tab.id } }
-        : message;
-    return readyPromise.then(({ dispatcher }) => dispatcher.handleRpc(rpcMsg));
-  }
-  return undefined;
-});
-
-browser.tabs.onRemoved.addListener((tabId) => {
-  void readyPromise.then(() => {
-    netInterceptor.removeTab(tabId);
-    tabSummaries.delete(tabId);
-    persistTabSummaries();
+      !isExtensionUiSender &&
+      sender?.tab?.id >= 0 &&
+      (message.params?.tab_id === undefined || message.params?.tab_id === null)
+    ) {
+      message = {
+        ...message,
+        params: { ...(message.params || {}), tab_id: sender.tab.id },
+      };
+    }
+    return readyPromise.then(() => dispatcher.handleRpc(message));
   });
-});
+
+  bgLog.info('MV2 persistent background ready (6 domain objects, 100% rpc2 parity)');
+}
+
+main();

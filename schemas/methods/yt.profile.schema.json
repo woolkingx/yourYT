@@ -1,14 +1,19 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "yt.profile.schema.json",
-  "title": "yt.profile RPC2 method contracts",
+  "type": "object",
   "definitions": {
-    "profileInput": {
+    "validationIssue": {
       "type": "object",
-      "required": ["id", "name"],
+      "required": ["code", "message"],
+      "additionalProperties": false,
       "properties": {
-        "id": { "type": "string", "minLength": 1 },
-        "name": { "type": "string", "minLength": 1 }
+        "field": { "type": "string" },
+        "code": { "type": "string" },
+        "message": { "type": "string" },
+        "rule_id": { "type": "string" },
+        "rule_ids": { "type": "array", "items": { "type": "string" } },
+        "severity": { "type": "string", "enum": ["error", "warning"] }
       }
     },
     "list.params": {
@@ -38,10 +43,11 @@
     },
     "switchActive.result": {
       "type": "object",
-      "required": ["active_profile_id"],
+      "required": ["active_profile_id", "active_profile"],
       "additionalProperties": false,
       "properties": {
-        "active_profile_id": { "type": "string", "minLength": 1 }
+        "active_profile_id": { "type": "string" },
+        "active_profile": { "$ref": "../filter-profile.schema.json" }
       }
     },
     "upsert.params": {
@@ -49,32 +55,33 @@
       "required": ["profile"],
       "additionalProperties": false,
       "properties": {
-        "profile": { "$ref": "#/definitions/profileInput" }
+        "profile": { "$ref": "../filter-profile.schema.json" }
       }
     },
     "upsert.result": {
       "type": "object",
-      "required": ["profile"],
+      "required": ["active_profile_id", "profile"],
       "additionalProperties": false,
       "properties": {
-        "profile": { "$ref": "#/definitions/profileInput" }
+        "active_profile_id": { "type": "string", "minLength": 1 },
+        "profile": { "$ref": "../filter-profile.schema.json" }
       }
     },
     "exportImport.params": {
       "type": "object",
-      "required": ["mode"],
+      "required": ["op"],
       "additionalProperties": false,
       "properties": {
-        "mode": { "type": "string", "enum": ["export", "import"] },
-        "bundle": {
+        "op": { "type": "string", "enum": ["export", "import"] },
+        "data": {
           "type": "object",
-          "required": ["active_profile_id", "profiles"],
+          "required": ["profiles"],
           "additionalProperties": false,
           "properties": {
             "active_profile_id": { "type": "string", "minLength": 1 },
             "profiles": {
               "type": "array",
-              "items": { "$ref": "#/definitions/profileInput" }
+              "items": { "$ref": "../filter-profile.schema.json" }
             }
           }
         }
@@ -90,6 +97,94 @@
           "type": "array",
           "items": { "$ref": "../filter-profile.schema.json" }
         }
+      }
+    },
+    "legacyImport.params": {
+      "type": "object",
+      "required": ["raw_profiles"],
+      "additionalProperties": false,
+      "properties": {
+        "raw_profiles": {
+          "type": "array",
+          "items": { "$ref": "../legacy-profile.schema.json" }
+        },
+        "active_profile_id": { "type": "string" },
+        "activate": { "type": "boolean", "default": true }
+      }
+    },
+    "legacyImport.result": {
+      "type": "object",
+      "required": ["active_profile_id", "migrated_count", "profiles"],
+      "additionalProperties": false,
+      "properties": {
+        "active_profile_id": { "type": "string", "minLength": 1 },
+        "migrated_count": { "type": "integer", "minimum": 0 },
+        "profiles": {
+          "type": "array",
+          "items": { "$ref": "../filter-profile.schema.json" }
+        }
+      }
+    },
+    "validateRule.params": {
+      "type": "object",
+      "required": ["rule"],
+      "additionalProperties": false,
+      "properties": {
+        "rule": { "type": "object" },
+        "rule_table": { "type": "array" }
+      }
+    },
+    "validateRule.result": {
+      "type": "object",
+      "required": ["valid", "errors", "warnings"],
+      "additionalProperties": false,
+      "properties": {
+        "valid": { "type": "boolean" },
+        "normalized": { "$ref": "../filter-profile.schema.json#/definitions/ruleEntry" },
+        "errors": { "type": "array", "items": { "$ref": "#/definitions/validationIssue" } },
+        "warnings": { "type": "array", "items": { "$ref": "#/definitions/validationIssue" } }
+      }
+    },
+    "detectConflicts.params": {
+      "type": "object",
+      "required": ["rule_table"],
+      "additionalProperties": false,
+      "properties": {
+        "rule_table": {
+          "type": "array",
+          "items": { "$ref": "../filter-profile.schema.json#/definitions/ruleEntry" }
+        }
+      }
+    },
+    "detectConflicts.result": {
+      "type": "object",
+      "required": ["conflicts"],
+      "additionalProperties": false,
+      "properties": {
+        "conflicts": { "type": "array", "items": { "$ref": "#/definitions/validationIssue" } }
+      }
+    },
+    "getDefaults.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scope": { "type": "string", "enum": ["rule_table", "profile", "all"], "default": "all" }
+      }
+    },
+    "getDefaults.result": {
+      "type": "object",
+      "required": ["default_rules", "starter_custom_rules", "default_profile"],
+      "additionalProperties": false,
+      "properties": {
+        "default_rules": {
+          "type": "array",
+          "items": { "$ref": "../filter-profile.schema.json#/definitions/ruleEntry" }
+        },
+        "starter_custom_rules": {
+          "type": "array",
+          "items": { "$ref": "../filter-profile.schema.json#/definitions/ruleEntry" }
+        },
+        "default_profile": { "$ref": "../filter-profile.schema.json" }
       }
     }
   }

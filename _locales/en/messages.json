@@ -6,5 +6,841 @@
   "extDesc": {
     "message": "Filter and re-rank YouTube recommendations before rendering using a unified Rule Base and 100-point scoring.",
     "description": "Extension description"
+  },
+  "loading_panel": {
+    "message": "Loading settings & page summary..."
+  },
+  "loading_options": {
+    "message": "Loading settings..."
+  },
+  "load_failed": {
+    "message": "Failed to load: $MSG$",
+    "placeholders": {
+      "msg": {
+        "content": "$1"
+      }
+    }
+  },
+  "unknown_error": {
+    "message": "Unknown error"
+  },
+  "retry": {
+    "message": "Retry"
+  },
+  "perm_missing": {
+    "message": "YouTube site permission required"
+  },
+  "perm_grant": {
+    "message": "Grant Access"
+  },
+  "perm_granted_hint": {
+    "message": "Permission granted. Reload YouTube tab to apply."
+  },
+  "perm_denied_hint": {
+    "message": "YouTube permission not granted"
+  },
+  "perm_failed_hint": {
+    "message": "Permission failed: $MSG$",
+    "placeholders": {
+      "msg": {
+        "content": "$1"
+      }
+    }
+  },
+  "enabled": {
+    "message": "Active"
+  },
+  "paused": {
+    "message": "Paused"
+  },
+  "current_profile": {
+    "message": "Active Profile"
+  },
+  "page_stats": {
+    "message": "Page Filter Stats"
+  },
+  "idle": {
+    "message": "Idle"
+  },
+  "retention": {
+    "message": "Kept $PCT$",
+    "placeholders": {
+      "pct": {
+        "content": "$1"
+      }
+    }
+  },
+  "stat_total": {
+    "message": "Total"
+  },
+  "stat_kept": {
+    "message": "Kept"
+  },
+  "stat_dedup": {
+    "message": "Dedup"
+  },
+  "stat_cooldown": {
+    "message": "Cooled"
+  },
+  "stat_excluded": {
+    "message": "Rules"
+  },
+  "stat_refill": {
+    "message": "Batches"
+  },
+  "stats_empty_hint": {
+    "message": "No feed intercepted yet (open or reload a YouTube page)."
+  },
+  "stats_applied_hint": {
+    "message": "Profile: $NAME$ ($SCOPE$)",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "scope": {
+        "content": "$2"
+      }
+    }
+  },
+  "saved_instant_hint": {
+    "message": "Saved automatically (reload YouTube to apply)"
+  },
+  "save_failed": {
+    "message": "Save failed: $MSG$",
+    "placeholders": {
+      "msg": {
+        "content": "$1"
+      }
+    }
+  },
+  "switch_failed": {
+    "message": "Toggle failed: $MSG$",
+    "placeholders": {
+      "msg": {
+        "content": "$1"
+      }
+    }
+  },
+  "profile_switch_failed": {
+    "message": "Switch profile failed: $MSG$",
+    "placeholders": {
+      "msg": {
+        "content": "$1"
+      }
+    }
+  },
+  "scopes_title": {
+    "message": "Scopes"
+  },
+  "scope_home": {
+    "message": "Home"
+  },
+  "scope_watch": {
+    "message": "Watch Next"
+  },
+  "scope_search": {
+    "message": "Search"
+  },
+  "scope_subs": {
+    "message": "Subscriptions"
+  },
+  "quick_filters": {
+    "message": "Quick Filters"
+  },
+  "hide_shorts": {
+    "message": "Hide Shorts"
+  },
+  "hide_ads": {
+    "message": "Hide Ads"
+  },
+  "hide_mix": {
+    "message": "Hide Mixes"
+  },
+  "hide_live": {
+    "message": "Hide Live"
+  },
+  "hide_members": {
+    "message": "Members-Only"
+  },
+  "ranking_quick_toggle": {
+    "message": "100-Pt Re-ranking"
+  },
+  "more_settings": {
+    "message": "More Settings"
+  },
+  "more_settings_hint": {
+    "message": "Rules & Advanced ›"
+  },
+  "options_page_title": {
+    "message": "yourYT — Unified Rule Base & 100-Pt Re-ranking"
+  },
+  "options_header": {
+    "message": "yourYT Settings"
+  },
+  "tab_overview": {
+    "message": "Rule Base"
+  },
+  "tab_filters": {
+    "message": "Base & Environment"
+  },
+  "tab_debug": {
+    "message": "Debug"
+  },
+  "tab_history": {
+    "message": "History"
+  },
+  "profile_mgmt": {
+    "message": "Profile Management"
+  },
+  "new_profile": {
+    "message": "New Profile"
+  },
+  "export_json": {
+    "message": "Export JSON"
+  },
+  "import_json": {
+    "message": "Import JSON"
+  },
+  "default_rules_title": {
+    "message": "Default Dynamic Rules ($COUNT$)",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "custom_rules_title": {
+    "message": "Custom Rules ($COUNT$)",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "custom_rules_empty": {
+    "message": "No custom rules yet. Add one in the first row above."
+  },
+  "btn_add_rule": {
+    "message": "Add Rule"
+  },
+  "btn_reset_defaults": {
+    "message": "Reset Defaults"
+  },
+  "btn_apply": {
+    "message": "Apply"
+  },
+  "btn_edit": {
+    "message": "Edit"
+  },
+  "btn_delete": {
+    "message": "Delete"
+  },
+  "btn_cancel": {
+    "message": "Cancel"
+  },
+  "btn_reset_one": {
+    "message": "Reset"
+  },
+  "search_rules_ph": {
+    "message": "Search custom rules..."
+  },
+  "filter_action_all": {
+    "message": "All Actions"
+  },
+  "col_switch": {
+    "message": "On"
+  },
+  "col_field": {
+    "message": "Field"
+  },
+  "col_op": {
+    "message": "Logic"
+  },
+  "col_value": {
+    "message": "Value"
+  },
+  "col_action": {
+    "message": "Action"
+  },
+  "col_weight": {
+    "message": "Weight %"
+  },
+  "col_ctrl": {
+    "message": "Control"
+  },
+  "f_is_short": {
+    "message": "Shorts"
+  },
+  "f_is_ad": {
+    "message": "Ads"
+  },
+  "f_is_mix": {
+    "message": "Mix"
+  },
+  "f_is_live": {
+    "message": "Live"
+  },
+  "f_is_members_only": {
+    "message": "Members-Only"
+  },
+  "f_is_subscribed": {
+    "message": "Subscribed Channel"
+  },
+  "f_watched_percent": {
+    "message": "Watched (%)"
+  },
+  "f_views": {
+    "message": "Views"
+  },
+  "f_duration_sec": {
+    "message": "Duration (sec)"
+  },
+  "f_age_hours": {
+    "message": "Age (hours)"
+  },
+  "f_history_shown": {
+    "message": "Screen Views (shown)"
+  },
+  "f_history_api_loaded": {
+    "message": "API Loaded Count"
+  },
+  "f_history_picked": {
+    "message": "Picked (clicked)"
+  },
+  "f_history_watched": {
+    "message": "History Watched (%)"
+  },
+  "f_history_blocked": {
+    "message": "Blocked (feedback)"
+  },
+  "f_history_last_action": {
+    "message": "Last Action"
+  },
+  "f_history_dropped_count": {
+    "message": "Dropped Count"
+  },
+  "f_base_score": {
+    "message": "Base Score (0-100)"
+  },
+  "f_spam_risk": {
+    "message": "Spam Risk (0-100)"
+  },
+  "f_spam_cluster_size": {
+    "message": "Coord. Cluster Size"
+  },
+  "f_spam_tag_stuffing": {
+    "message": "Tag Stuffing (0-100)"
+  },
+  "f_spam_comment_skew": {
+    "message": "Comment Skew (0-100)"
+  },
+  "f_title": {
+    "message": "Title"
+  },
+  "f_channel": {
+    "message": "Channel"
+  },
+  "f_any": {
+    "message": "Any Text"
+  },
+  "f_tag": {
+    "message": "Tag"
+  },
+  "f_video_id": {
+    "message": "Video ID"
+  },
+  "op_is": {
+    "message": "is (=)"
+  },
+  "op_is_not": {
+    "message": "is not (≠)"
+  },
+  "op_contains": {
+    "message": "contains"
+  },
+  "op_not_contains": {
+    "message": "not contains"
+  },
+  "op_gte": {
+    "message": "≥"
+  },
+  "op_gt": {
+    "message": ">"
+  },
+  "op_lte": {
+    "message": "≤"
+  },
+  "op_lt": {
+    "message": "<"
+  },
+  "op_progressive": {
+    "message": "progressive"
+  },
+  "op_regex": {
+    "message": "regex (adv)"
+  },
+  "act_drop": {
+    "message": "Drop"
+  },
+  "act_boost": {
+    "message": "Boost"
+  },
+  "act_demote": {
+    "message": "Demote"
+  },
+  "hist_title": {
+    "message": "Persistent Video History (VideoRecord)"
+  },
+  "hist_search_ph": {
+    "message": "Search video ID, title, or channel..."
+  },
+  "hist_filter_all": {
+    "message": "All States"
+  },
+  "hist_filter_shown": {
+    "message": "Shown on Screen"
+  },
+  "hist_filter_api": {
+    "message": "API Received"
+  },
+  "hist_filter_picked": {
+    "message": "Picked"
+  },
+  "hist_filter_watched": {
+    "message": "Watched"
+  },
+  "hist_filter_blocked": {
+    "message": "Blocked"
+  },
+  "hist_filter_dropped": {
+    "message": "Dropped"
+  },
+  "hist_col_id": {
+    "message": "Video ID"
+  },
+  "hist_col_title": {
+    "message": "Title / Channel"
+  },
+  "hist_col_counts": {
+    "message": "Shown / API / Drop"
+  },
+  "hist_col_state": {
+    "message": "Flags (Pick / Watch / Block)"
+  },
+  "hist_col_last": {
+    "message": "Last Disposition / Seen"
+  },
+  "hist_col_ctrl": {
+    "message": "Action"
+  },
+  "hist_empty": {
+    "message": "No persistent history records stored yet."
+  },
+  "hist_clear_expired": {
+    "message": "Prune Expired"
+  },
+  "hist_clear_all": {
+    "message": "Clear All"
+  },
+  "hist_export": {
+    "message": "Export History JSON"
+  },
+  "hist_import": {
+    "message": "Import History JSON"
+  },
+  "hist_confirm_clear": {
+    "message": "Clear all stored VideoRecord history? This cannot be undone."
+  },
+  "hist_total_count": {
+    "message": "$COUNT$ records",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "bool_true": {
+    "message": "Yes (true)"
+  },
+  "bool_false": {
+    "message": "No (false)"
+  },
+  "add_val_ph": {
+    "message": "Value (separate multiple words with |)"
+  },
+  "ranking_title": {
+    "message": "100-Point Re-ranking Engine (100 pts = 100%)"
+  },
+  "ranking_enabled": {
+    "message": "Enable 100-point weighted re-ranking"
+  },
+  "ranking_scopes": {
+    "message": "Re-ranking Scopes"
+  },
+  "weights_title": {
+    "message": "5-Feature Objective Base Weights (100%)"
+  },
+  "weights_total": {
+    "message": "Current sum: $TOTAL$%",
+    "placeholders": {
+      "total": {
+        "content": "$1"
+      }
+    }
+  },
+  "btn_normalize_100": {
+    "message": "Normalize to 100%"
+  },
+  "w_views": {
+    "message": "Views"
+  },
+  "w_velocity": {
+    "message": "Age-Adjusted Velocity"
+  },
+  "w_engagement": {
+    "message": "Engagement (when likes exist)"
+  },
+  "w_recency": {
+    "message": "Recency Half-Life"
+  },
+  "w_duration": {
+    "message": "Duration Sweet Spot"
+  },
+  "param_half_life": {
+    "message": "Recency half-life (hours)"
+  },
+  "param_mmr": {
+    "message": "MMR relevance share (%)"
+  },
+  "param_max_ch": {
+    "message": "Max consecutive channel"
+  },
+  "param_dur_min": {
+    "message": "Sweet-spot min (sec)"
+  },
+  "param_dur_max": {
+    "message": "Sweet-spot max (sec)"
+  },
+  "history_scroll_title": {
+    "message": "History Cooling, Scroll Floor & Feedback"
+  },
+  "history_enabled": {
+    "message": "Enable sliding-window cache"
+  },
+  "history_ttl": {
+    "message": "TTL (hours)"
+  },
+  "scroll_floor_enabled": {
+    "message": "Enable native-scroll floor"
+  },
+  "scroll_floor_min": {
+    "message": "Min visible cards"
+  },
+  "scroll_floor_max": {
+    "message": "Max auto-loads"
+  },
+  "fb_enabled": {
+    "message": "Enable rate-limited feedback"
+  },
+  "fb_block": {
+    "message": "Send on channel match"
+  },
+  "fb_rules": {
+    "message": "Send on content rule match"
+  },
+  "debug_stats_title": {
+    "message": "Page Filter Stats (tab scope: $SCOPE$)",
+    "placeholders": {
+      "scope": {
+        "content": "$1"
+      }
+    }
+  },
+  "debug_logs_title": {
+    "message": "System Logs ([yourYT])"
+  },
+  "btn_refresh": {
+    "message": "Refresh"
+  },
+  "btn_clear": {
+    "message": "Clear"
+  },
+  "btn_copy_json": {
+    "message": "Copy JSON"
+  },
+  "debug_entries_title": {
+    "message": "Session Intercepted Items (cleared when Firefox closes)"
+  },
+  "col_dbg_rank": {
+    "message": "Rank"
+  },
+  "col_dbg_id": {
+    "message": "Video ID"
+  },
+  "col_dbg_title": {
+    "message": "Title"
+  },
+  "col_dbg_weight_score": {
+    "message": "Weight / Score"
+  },
+  "col_dbg_rules": {
+    "message": "Matched Rules"
+  },
+  "dbg_act_keep": {
+    "message": "Keep"
+  },
+  "dbg_act_dedup": {
+    "message": "Dedup"
+  },
+  "dbg_reason_dedup": {
+    "message": "Duplicate in page"
+  },
+  "debug_empty": {
+    "message": "No intercepted items yet."
+  },
+  "no_logs": {
+    "message": "(no logs yet)"
+  },
+  "theme_auto": {
+    "message": "Theme: System"
+  },
+  "theme_dark": {
+    "message": "Theme: Dark"
+  },
+  "theme_light": {
+    "message": "Theme: Light"
+  },
+  "theme_youtube": {
+    "message": "Theme: YouTube"
+  },
+  "conflict_count": {
+    "message": "⚠ $COUNT$ conflicts",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "conflict_duplicate": {
+    "message": "Duplicate rule (would double-multiply weight)"
+  },
+  "conflict_conflict": {
+    "message": "Action conflict on same condition"
+  },
+  "conflict_contradiction": {
+    "message": "Contradictory logic (drops all items)"
+  },
+  "conflict_shadowed": {
+    "message": "Shadowed by active hard drop"
+  },
+  "rule_note_hint": {
+    "message": "Note: Separate multiple text terms with | (no regex needed); 100% is neutral (Boost 101–300%, Demote 10–99%)."
+  },
+  "err_empty_value": {
+    "message": "Value cannot be empty"
+  },
+  "err_text_too_long": {
+    "message": "Text is too long (max $MAX$ chars)",
+    "placeholders": {
+      "max": {
+        "content": "$1"
+      }
+    }
+  },
+  "err_empty_pipe_term": {
+    "message": "Empty term around | separator (remove leading/trailing or consecutive ||)"
+  },
+  "err_invalid_video_id": {
+    "message": "Video ID cannot contain whitespace"
+  },
+  "err_invalid_number": {
+    "message": "Please enter a valid number"
+  },
+  "err_must_be_integer": {
+    "message": "Value must be an integer ($MIN$ to $MAX$)",
+    "placeholders": {
+      "min": {
+        "content": "$1"
+      },
+      "max": {
+        "content": "$2"
+      }
+    }
+  },
+  "err_out_of_range": {
+    "message": "Value out of allowed range ($MIN$ to $MAX$)",
+    "placeholders": {
+      "min": {
+        "content": "$1"
+      },
+      "max": {
+        "content": "$2"
+      }
+    }
+  },
+  "err_invalid_bool": {
+    "message": "Field requires a boolean value (Yes / No)"
+  },
+  "err_invalid_op": {
+    "message": "Logic operator is incompatible with this field type"
+  },
+  "err_progressive_action_invalid": {
+    "message": "Progressive logic is only allowed with Boost or Demote actions"
+  },
+  "err_invalid_weight": {
+    "message": "Please enter a valid weight percentage"
+  },
+  "err_boost_weight_range": {
+    "message": "Boost weight must be between $MIN$% and $MAX$%",
+    "placeholders": {
+      "min": {
+        "content": "$1"
+      },
+      "max": {
+        "content": "$2"
+      }
+    }
+  },
+  "err_demote_weight_range": {
+    "message": "Demote weight must be between $MIN$% and $MAX$%",
+    "placeholders": {
+      "min": {
+        "content": "$1"
+      },
+      "max": {
+        "content": "$2"
+      }
+    }
+  },
+  "err_duplicate_rule": {
+    "message": "An identical rule already exists"
+  },
+  "err_weights_zero_sum": {
+    "message": "5-feature weights cannot all be 0%"
+  },
+  "err_dur_sweet_order": {
+    "message": "Sweet-spot min duration must be less than max duration"
+  },
+  "err_sys_range": {
+    "message": "\"$LABEL$\" is out of range ($MIN$ to $MAX$)",
+    "placeholders": {
+      "label": {
+        "content": "$1"
+      },
+      "min": {
+        "content": "$2"
+      },
+      "max": {
+        "content": "$3"
+      }
+    }
+  },
+  "msg_saved": {
+    "message": "✓ Saved"
+  },
+  "msg_imported": {
+    "message": "✓ Settings imported"
+  },
+  "msg_exported": {
+    "message": "Exported profiles JSON"
+  },
+  "msg_cleared_debug": {
+    "message": "✓ Session debug cleared"
+  },
+  "msg_copied_json": {
+    "message": "Copied Debug JSON to clipboard"
+  },
+  "msg_rule_added": {
+    "message": "✓ Rule added & saved"
+  },
+  "msg_rule_updated": {
+    "message": "✓ Rule updated & saved"
+  },
+  "msg_rule_deleted": {
+    "message": "✓ Rule deleted & saved"
+  },
+  "msg_defaults_restored": {
+    "message": "✓ Default dynamic rules restored"
+  },
+  "msg_draft_reset": {
+    "message": "Factory defaults loaded into row (click Apply to save)"
+  },
+  "msg_weights_normalized": {
+    "message": "✓ Weights normalized to 100%"
+  },
+  "msg_regex_syntax_err": {
+    "message": "Syntax error: $MSG$",
+    "placeholders": {
+      "msg": {
+        "content": "$1"
+      }
+    }
+  },
+  "msg_profile_switched": {
+    "message": "Switched profile"
+  },
+  "msg_profile_created": {
+    "message": "Created & switched to $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "msg_resumed": {
+    "message": "Filtering resumed (reload YouTube to apply)"
+  },
+  "msg_paused": {
+    "message": "Filtering paused"
+  },
+  "prompt_new_profile": {
+    "message": "New Profile Name:"
+  },
+  "default_new_profile_name": {
+    "message": "Custom Profile"
+  },
+  "err_no_profiles_json": {
+    "message": "No profiles found in JSON"
+  },
+  "hist_no_title": {
+    "message": "(no title cached)"
+  },
+  "hist_badge_picked": {
+    "message": "picked"
+  },
+  "hist_badge_watched": {
+    "message": "watched $PCT$%",
+    "placeholders": {
+      "pct": {
+        "content": "$1"
+      }
+    }
+  },
+  "hist_badge_blocked": {
+    "message": "blocked"
+  },
+  "msg_hist_pruned": {
+    "message": "Pruned $COUNT$ expired record(s)",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "msg_hist_cleared": {
+    "message": "Cleared $COUNT$ record(s)",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "msg_hist_imported": {
+    "message": "Imported $COUNT$ history record(s)",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   }
 }

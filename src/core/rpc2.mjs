@@ -70,16 +70,18 @@ export function createRpcFailure(id, code, message, data) {
 
 /**
  * Resolve `definitions['<methodName>.params'|'<methodName>.result']` from a method schema file.
+ * Supports arbitrary `dot.path` depths (`>= 3` segments: `<root>.<node>.<sub...>.<method>`).
  * @param {string} fullMethod
  * @param {Map<string, Record<string, unknown>>} schemaMap
  * @param {'params' | 'result'} part
  * @returns {{ schema: Record<string, unknown>, root: Record<string, unknown> } | null}
  */
 function findMethodSchema(fullMethod, schemaMap, part) {
+  if (typeof fullMethod !== 'string') return null;
   const segments = fullMethod.split('.');
-  if (segments.length !== 3) return null;
+  if (segments.length < 3 || segments.some((s) => s.length === 0)) return null;
   const nodeId = `${segments[0]}.${segments[1]}.schema.json`;
-  const methodName = segments[2];
+  const methodName = segments.slice(2).join('.');
   const root = schemaMap.get(nodeId);
   if (!root || typeof root.definitions !== 'object' || !root.definitions) return null;
   const defKey = `${methodName}.${part}`;
@@ -122,11 +124,12 @@ export function createRpcDispatcher(options = {}) {
 
     if (schemaMap.size > 0) {
       const paramEntry = findMethodSchema(method, schemaMap, 'params');
-      if (paramEntry) {
-        const check = validateSchema(paramEntry.schema, payload, schemaMap, paramEntry.root);
-        if (!check.valid) {
-          throw createRpcErrorObject(RPC2_ERROR_CODES.INVALID_PARAMS, `Invalid params for ${method}`, check.errors);
-        }
+      if (!paramEntry) {
+        throw createRpcErrorObject(RPC2_ERROR_CODES.INTERNAL_ERROR, `Missing params schema for ${method}`);
+      }
+      const check = validateSchema(paramEntry.schema, payload, schemaMap, paramEntry.root);
+      if (!check.valid) {
+        throw createRpcErrorObject(RPC2_ERROR_CODES.INVALID_PARAMS, `Invalid params for ${method}`, check.errors);
       }
     }
 
@@ -134,11 +137,12 @@ export function createRpcDispatcher(options = {}) {
 
     if (schemaMap.size > 0) {
       const resultEntry = findMethodSchema(method, schemaMap, 'result');
-      if (resultEntry) {
-        const check = validateSchema(resultEntry.schema, result, schemaMap, resultEntry.root);
-        if (!check.valid) {
-          throw createRpcErrorObject(RPC2_ERROR_CODES.INTERNAL_ERROR, `Invalid result from ${method}`, check.errors);
-        }
+      if (!resultEntry) {
+        throw createRpcErrorObject(RPC2_ERROR_CODES.INTERNAL_ERROR, `Missing result schema for ${method}`);
+      }
+      const check = validateSchema(resultEntry.schema, result, schemaMap, resultEntry.root);
+      if (!check.valid) {
+        throw createRpcErrorObject(RPC2_ERROR_CODES.INTERNAL_ERROR, `Invalid result from ${method}`, check.errors);
       }
     }
 

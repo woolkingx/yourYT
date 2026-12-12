@@ -1,54 +1,44 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "yt.ui.schema.json",
-  "title": "yt.ui RPC2 method contracts",
+  "type": "object",
   "definitions": {
-    "debugEntry": {
+    "batchStats": {
       "type": "object",
-      "required": ["video_id", "title", "outcome", "detail"],
+      "required": ["received", "kept", "filtered", "by_rule"],
       "additionalProperties": false,
       "properties": {
-        "video_id": { "type": "string" },
-        "title": { "type": "string" },
-        "outcome": { "type": "string", "enum": ["kept", "duplicate", "history", "rules"] },
-        "detail": { "type": "string" },
-        "rank": { "type": ["integer", "null"] },
-        "score": { "type": ["number", "null"] },
-        "base_score": { "type": ["number", "null"] },
-        "rule_weight": { "type": ["number", "null"] },
-        "rank_delta": { "type": ["integer", "null"] },
-        "spam_risk": { "type": ["number", "null"] },
-        "tier": { "type": ["string", "null"] },
-        "pinned": { "type": "boolean" },
-        "matched_rules": { "type": "array", "items": { "type": "string" } }
+        "received": { "type": "integer", "minimum": 0 },
+        "kept": { "type": "integer", "minimum": 0 },
+        "ranked": { "type": "integer", "minimum": 0, "default": 0 },
+        "filtered": { "type": "integer", "minimum": 0 },
+        "boosted": { "type": "integer", "minimum": 0, "default": 0 },
+        "demoted": { "type": "integer", "minimum": 0, "default": 0 },
+        "by_rule": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } }
       }
     },
     "getPageSummary.params": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "tab_id": { "type": ["integer", "null"], "default": null }
+        "tab_id": { "type": "integer" }
       }
     },
     "getPageSummary.result": {
       "type": "object",
-      "required": ["enabled", "scope", "active_profile", "stats", "batches_processed"],
+      "required": ["enabled", "active_profile_id", "debug_logs", "rpc_decisions"],
       "additionalProperties": false,
       "properties": {
         "enabled": { "type": "boolean" },
-        "scope": { "type": ["string", "null"], "enum": ["home", "watch_next", "search", "subscriptions", null] },
+        "tab_id": { "type": "integer" },
+        "scope": { "type": "string" },
+        "stats": { "$ref": "#/definitions/batchStats" },
+        "active_profile_id": { "type": "string" },
         "active_profile": { "$ref": "../filter-profile.schema.json" },
-        "stats": { "$ref": "yt.filter.schema.json#/definitions/evaluateBatch.result/properties/stats" },
-        "batches_processed": { "type": "integer", "minimum": 0 },
-        "debug_entries": {
+        "debug_logs": { "type": "array", "items": { "type": "string" } },
+        "rpc_decisions": {
           "type": "array",
-          "items": { "$ref": "#/definitions/debugEntry" },
-          "default": []
-        },
-        "debug_logs": {
-          "type": "array",
-          "items": { "type": "string" },
-          "default": []
+          "items": { "$ref": "yt.filter.schema.json#/definitions/decisionEntry" }
         }
       }
     },
@@ -68,19 +58,38 @@
         "enabled": { "type": "boolean" }
       }
     },
-    "togglePanel.params": {
+    "clearDebug.params": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "open": { "type": ["boolean", "null"], "default": null }
+        "tab_id": { "type": "integer" }
       }
     },
-    "togglePanel.result": {
+    "clearDebug.result": {
       "type": "object",
-      "required": ["open"],
+      "required": ["cleared"],
       "additionalProperties": false,
       "properties": {
-        "open": { "type": "boolean" }
+        "cleared": { "type": "boolean" }
+      }
+    },
+    "appendLog.params": {
+      "type": "object",
+      "required": ["level", "line"],
+      "additionalProperties": false,
+      "properties": {
+        "level": { "type": "string", "enum": ["info", "warn", "error", "debug"] },
+        "scope": { "type": "string" },
+        "line": { "type": "string", "minLength": 1 },
+        "ts": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "appendLog.result": {
+      "type": "object",
+      "required": ["appended"],
+      "additionalProperties": false,
+      "properties": {
+        "appended": { "type": "boolean" }
       }
     }
   }

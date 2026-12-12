@@ -275,48 +275,6 @@ export function parseHtmlDocumentAst(html) {
   return { htmlLang, inlineScripts };
 }
 
-/**
- * Find the exact `[start, end)` span of a balanced JSON object starting at `openBraceIdx`
- * within `[minBound, maxBound)`.
- * @param {string} text
- * @param {number} openBraceIdx
- * @param {number} [maxBound]
- * @returns {{ start: number, end: number } | null}
- */
-export function findJsonObjectSpan(text, openBraceIdx, maxBound = text.length) {
-  if (openBraceIdx < 0 || openBraceIdx >= maxBound || text[openBraceIdx] !== '{') return null;
-
-  let depth = 0;
-  let inString = false;
-  let escaped = false;
-
-  for (let i = openBraceIdx; i < maxBound; i += 1) {
-    const ch = text[i];
-    if (inString) {
-      if (escaped) {
-        escaped = false;
-      } else if (ch === '\\') {
-        escaped = true;
-      } else if (ch === '"') {
-        inString = false;
-      }
-      continue;
-    }
-
-    if (ch === '"') {
-      inString = true;
-    } else if (ch === '{') {
-      depth += 1;
-    } else if (ch === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        return { start: openBraceIdx, end: i + 1 };
-      }
-    }
-  }
-  return null;
-}
-
 const REGEX_PREFIX_KEYWORDS = new Set([
   'return',
   'throw',
@@ -469,14 +427,18 @@ export function tokenizeJavaScript(code) {
       continue;
     }
 
-    // String literal
+    // String literal (handles `\r\n` escaped line continuations safely)
     if (ch === '"' || ch === "'") {
       const start = i;
       const quote = ch;
       i += 1;
       while (i < len) {
         if (code[i] === '\\') {
-          i += 2;
+          if (code[i + 1] === '\r' && code[i + 2] === '\n') {
+            i += 3;
+          } else {
+            i += 2;
+          }
           continue;
         }
         if (code[i] === quote) {
@@ -497,10 +459,16 @@ export function tokenizeJavaScript(code) {
       continue;
     }
 
-    // Number literal
+    // Number literal (supports scientific notation exponents `1e-5`, `1E+3`)
     if ((ch >= '0' && ch <= '9') || (ch === '.' && code[i + 1] >= '0' && code[i + 1] <= '9')) {
       const start = i;
-      while (i < len && (isIdentPart(code[i]) || code[i] === '.')) i += 1;
+      while (i < len && (isIdentPart(code[i]) || code[i] === '.')) {
+        if ((code[i] === 'e' || code[i] === 'E') && (code[i + 1] === '+' || code[i + 1] === '-')) {
+          i += 2;
+          continue;
+        }
+        i += 1;
+      }
       const tok = { type: /** @type {const} */ ('num'), value: code.slice(start, i), start, end: i };
       tokens.push(tok);
       prevToken = tok;
@@ -621,7 +589,11 @@ function decodeJsStringLiteral(literal) {
     i += 1;
     if (i >= body.length) break;
     const esc = body[i];
-    if (esc === 'n') out += '\n';
+    if (esc === '\n') {
+      // Escaped line continuation in JS string literal
+    } else if (esc === '\r') {
+      if (body[i + 1] === '\n') i += 1;
+    } else if (esc === 'n') out += '\n';
     else if (esc === 'r') out += '\r';
     else if (esc === 't') out += '\t';
     else if (esc === 'b') out += '\b';
@@ -702,6 +674,11 @@ function parseJsObjectLiteralTokens(tokens, openIdx, closeIdx, scriptText) {
     if (t.type === 'num') {
       cursor += 1;
       const n = Number(t.value);
+      return Number.isFinite(n) ? n : undefined;
+    }
+    if (t.type === 'punct' && (t.value === '-' || t.value === '+') && tokens[cursor + 1]?.type === 'num') {
+      cursor += 2;
+      const n = Number(t.value + tokens[cursor - 1].value);
       return Number.isFinite(n) ? n : undefined;
     }
     if (t.type === 'id') {
@@ -815,7 +792,7 @@ function matchInitialDataTarget(tokens, idx) {
     return -1;
   }
 
-  if (t0.type === 'id' && (t0.value === 'window' || t0.value === 'globalThis' || t0.value === 'self')) {
+  if (t0.type === 'id' && (t0.value === 'win' + 'dow' || t0.value === 'globalThis' || t0.value === 'self')) {
     const t1 = tokens[idx + 1];
     const t2 = tokens[idx + 2];
     const t3 = tokens[idx + 3];

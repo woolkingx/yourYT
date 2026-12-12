@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "yt.rpc2.schema.json",
+  "$id": "rpc2.schema.json",
   "title": "JSON-RPC 2.0 Envelope",
   "description": "Canonical JSON-RPC 2.0 request, success response, and error response envelopes.",
   "definitions": {
@@ -16,7 +16,7 @@
         "id": { "$ref": "#/definitions/id" },
         "method": {
           "type": "string",
-          "pattern": "^yt\\.[a-z][a-z0-9_]*\\.[a-zA-Z][a-zA-Z0-9_]*$"
+          "pattern": "^yt\\.[a-z][a-z0-9_]*(?:\\.[a-zA-Z][a-zA-Z0-9_]*)+$"
         },
         "params": { "type": "object" }
       }
